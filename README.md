@@ -38,7 +38,7 @@ Outros comandos:
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | 39 testes (resposta com horário, melhor hora para sair, votos, risco, período Agora, grade de chuva, série dos pluviômetros, ruas dos pontos, CEMADEN, cache, relatos, rotas) |
+| `npm test` | 40 testes (resposta com horário, melhor hora para sair, votos, risco, período Agora, grade de chuva, série dos pluviômetros, ruas dos pontos, CEMADEN, cache, relatos, rotas) |
 | `npm run build` e depois `npm start` | Versão de produção num processo só, em http://localhost:8787 |
 | `npm run bake -- santos` | Regera a posição aproximada dos pluviômetros (Nominatim, 1 req/s) |
 | `npm run bake:streets -- santos` | Regera a geometria das ruas de cada ponto de alagamento a partir dos tiles OSM (zoom 14) |

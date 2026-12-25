@@ -65,9 +65,14 @@ export function buildAnswer(hours) {
   const cool = level && level.id !== 'moderado' ? known.reduce((a, h) => (h.feels < a.feels ? h : a)) : null;
   const coolLine = cool && `Horário menos quente: ${at(cool.time)}.`;
 
+  // "extremo até 14h" sozinho parece que refresca às 14h: diz até quando o calor forte continua
+  const strong = HEAT.find((h) => h.id === 'forte');
+  const after = level?.id === 'extremo' && known.length === hours.length ? firstRun(hours.slice(hours.findIndex((h) => h.time === heatRun.from)), (h) => h.feels >= strong.min) : null;
+  const afterLine = after && after.to > heatRun.to ? `Calor forte continua até ${hourNumber(after.to) === 0 ? 'meia-noite' : `${day(after.to)}${hourNumber(after.to)}h`}.` : null;
+
   const lines = (...l) => l.filter(Boolean);
   if (wet && rainPeak >= 10) return { tone: 'chuva', title: rainText, lines: lines(`Até ${rainPeak.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mm/h.`, level && level.id !== 'moderado' ? `${heatText}.` : null, heatLine) };
-  if (level && level.id !== 'moderado') return { tone: `calor-${level.id}`, title: heatText, lines: lines(heatLine, coolLine, rainLine) };
+  if (level && level.id !== 'moderado') return { tone: `calor-${level.id}`, title: heatText, lines: lines(heatLine, afterLine, coolLine, rainLine) };
   if (wet) return { tone: 'chuva', title: rainText, lines: lines(`Até ${rainPeak.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mm/h.`, heatLine) };
   return { tone: 'ok', title: 'Sem alerta de chuva ou calor', lines: lines(heatLine, rainLine) };
 }

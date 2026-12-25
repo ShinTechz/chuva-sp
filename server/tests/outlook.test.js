@@ -37,3 +37,9 @@ test('usa o pior ponto da cidade em cada hora', () => {
   const r = outlookHours({ zones: { a: { hours: [h(30, 2)] }, b: { hours: [h(33, 0)] } } }, '2026-12-25T13:20');
   assert.deepEqual(r, [{ time: '2026-12-25T13:00', feels: 33, precipitation: 2, probability: 10 }]);
 });
+
+test('depois do calor extremo, avisa até quando o calor forte continua', () => {
+  const a = buildAnswer(day((i) => ({ feels: i < 1 ? 41 : i < 7 ? 38 : 25 })));
+  assert.equal(a.title, 'Calor extremo até 14h');
+  assert.ok(a.lines.includes('Calor forte continua até 20h.'));
+});
