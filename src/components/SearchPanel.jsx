@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { api } from '../lib/api.js';
+import { searchPlaces } from '../lib/geocode.js';
 import Icon from './Icon.jsx';
 
 const TITLES = { to: 'Para onde?', from: 'De onde você sai?', home: 'Definir Casa', work: 'Definir Trabalho', new: 'Salvar um lugar' };
@@ -25,8 +25,8 @@ export default function SearchPanel({ target, region, places, onChoose, onBack, 
       ctrl.current = new AbortController();
       setState('loading');
       try {
-        const r = await api(`/api/geocode?region=${region}&q=${encodeURIComponent(text)}`, { signal: ctrl.current.signal });
-        setItems(r.results); setActive(0); setState('ok');
+        const results = await searchPlaces(region, text, { signal: ctrl.current.signal });
+        setItems(results); setActive(0); setState('ok');
       } catch (e) { if (e.name !== 'AbortError') { setErr(e.message); setState('error'); } }
     }, 300);
     return () => clearTimeout(t);

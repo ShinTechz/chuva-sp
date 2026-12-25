@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { houseNumberOf, toPlace } from '../sources/geocode.js';
+import { houseNumberOf, toPlace, parseSearch } from '../../shared/photon.js';
 
 test('número da porta só quando parece endereço', () => {
   assert.equal(houseNumberOf('Rua Mato Grosso 300'), '300');
@@ -17,4 +17,12 @@ test('lugar com nome mostra categoria e endereço; rua vai ao meio do trecho', (
   assert.deepEqual(st.coords, [-46.31, -23.965]);
   assert.equal(st.exact, false);
   assert.match(st.subtitle, /Guarujá/);
+});
+
+test('busca descarta o que está fora da área e junta trechos da mesma rua', () => {
+  const region = { name: 'Santos', bbox: [-46.42, -24.01, -46.26, -23.9] };
+  const f = (id, lon, lat) => ({ geometry: { type: 'Point', coordinates: [lon, lat] }, properties: { osm_type: 'W', osm_id: id, osm_key: 'highway', type: 'street', name: 'Rua A', city: 'Santos' } });
+  const r = parseSearch({ features: [f(1, -46.33, -23.96), f(2, -46.331, -23.961), f(3, 10.8, 44.9)] }, region, 'rua a');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].id, 'W1');
 });

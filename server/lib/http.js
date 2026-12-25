@@ -41,7 +41,7 @@ export async function fetchJson(source, url, { method = 'GET', body, headers = {
       }
     } catch (e) {
       if (e instanceof SourceError && !retriable(e.status ?? 0)) throw e;
-      lastErr = e instanceof SourceError ? e : new SourceError(source, e.name === 'TimeoutError' ? 'tempo esgotado' : e.message);
+      lastErr = e instanceof SourceError ? e : new SourceError(source, e.name === 'TimeoutError' ? 'tempo esgotado' : [e.message, e.cause?.code].filter(Boolean).join(' '));
     }
   }
   throw lastErr;

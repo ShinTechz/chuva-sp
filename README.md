@@ -34,7 +34,7 @@ Outros comandos:
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | 29 testes (risco, período Agora, grade de chuva, série dos pluviômetros, ruas dos pontos, CEMADEN, cache, relatos, rotas) |
+| `npm test` | 30 testes (risco, período Agora, grade de chuva, série dos pluviômetros, ruas dos pontos, CEMADEN, cache, relatos, rotas) |
 | `npm run build` e depois `npm start` | Versão de produção num processo só, em http://localhost:8787 |
 | `npm run bake -- santos` | Regera a posição aproximada dos pluviômetros (Nominatim, 1 req/s) |
 | `npm run bake:streets -- santos` | Regera a geometria das ruas de cada ponto de alagamento a partir dos tiles OSM (zoom 14) |
@@ -102,6 +102,7 @@ chuva-santos/
 │  ├─ map/                 estilo claro/escuro, paleta, ícones do mapa, ruas pintadas por risco
 │  ├─ components/          folha, busca, cards de rota, régua, camadas, SOS, relato, ícones próprios
 │  └─ lib/                 cliente da API, WebSocket com reconexão, lugares salvos, tema, formatação
+├─ shared/                 consulta ao Photon, usada pelo servidor e pelo front como reserva
 ├─ scripts/                dev (sobe tudo), bake-region (posição das estações), bake-streets (ruas dos pontos)
 └─ docs/                   arquitetura, fontes, decisões, roteiro de apresentação
 ```

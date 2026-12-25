@@ -16,6 +16,7 @@ import { LayersPanel, Legend } from './components/MapOverlays.jsx';
 import { api, deviceId } from './lib/api.js';
 import { useLive } from './lib/useLive.js';
 import { nearestZone } from './lib/geo.js';
+import { placeAt } from './lib/geocode.js';
 import { relTime } from './lib/format.js';
 
 const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -108,7 +109,7 @@ export default function App() {
   };
   // nome do lugar num ponto (mapa ou GPS); sem resposta, fica o rótulo genérico
   const nameOf = async (coords) => {
-    try { return (await api(`/api/reverse?region=${regionId}&at=${coords.join(',')}`, { timeoutMs: 7000 })).place; } catch { return null; }
+    try { return await placeAt(region, coords); } catch { return null; }
   };
   const rename = (setter, place, keepTitle) => {
     nameOf(place.coords).then((n) => {
@@ -283,7 +284,7 @@ export default function App() {
 
       <Sheet snap={snap} onSnap={setSnap} header={mode} label={mode === 'route' ? 'Rota' : mode === 'search' ? 'Busca' : 'Chuva em Santos'}>
         {mode === 'search' && (
-          <SearchPanel target={target} region={regionId} places={places} onChoose={choose}
+          <SearchPanel target={target} region={region} places={places} onChoose={choose}
             onBack={() => setMode(to ? 'route' : 'home')}
             onPickOnMap={() => { setPick(target); setSnap('peek'); }}
             onLocate={['from', 'to'].includes(target) ? async () => { try { choose(await myPlace()); } catch (e) { say(e.message || 'Não foi possível obter sua localização.'); } } : null} />

@@ -161,6 +161,7 @@ async function handle(req, res) {
     if (!at || !inBbox(at, region.bbox)) return fail(res, 400, 'Ponto fora da área atendida.');
     const key = `rev:${at.map((n) => n.toFixed(4)).join(',')}`;
     const r = await cache.get(key, config.ttl.geocode, () => reverse(region, at));
+    if (r.error && !r.data) return fail(res, 502, 'A busca de endereços não respondeu.', { detail: r.error });
     return json(res, 200, { place: r.data || null });
   }
   if (req.method === 'GET' && p === '/api/route') {
