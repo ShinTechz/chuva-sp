@@ -43,3 +43,9 @@ test('depois do calor extremo, avisa até quando o calor forte continua', () => 
   assert.equal(a.title, 'Calor extremo até 14h');
   assert.ok(a.lines.includes('Calor forte continua até 20h.'));
 });
+
+test('calor que cobre toda a previsão não ganha hora de fim', () => {
+  assert.ok(buildAnswer(day((i) => ({ feels: i < 1 ? 41 : 35 }))).lines.includes('Calor forte continua pelas próximas 24 h.'));
+  assert.equal(buildAnswer(day(() => ({ feels: 35 }))).title, 'Calor forte pelas próximas 24 h');
+  assert.equal(buildAnswer(day((i) => ({ feels: i < 15 ? 35 : 25 }))).title, 'Calor forte até amanhã às 4h');
+});

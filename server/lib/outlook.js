@@ -46,7 +46,10 @@ export function buildAnswer(hours) {
   const today = hours[0].time.slice(0, 10);
   const day = (t) => (t.slice(0, 10) === today ? '' : 'amanhã ');
   const at = (t) => { const h = hourNumber(t); return `${day(t)}${h === 0 ? 'à meia-noite' : h === 1 ? 'à 1h' : `às ${h}h`}`; };
-  const span = (r) => (r.startsNow ? `até ${hourNumber(r.to) === 0 ? 'meia-noite' : `${day(r.to)}${hourNumber(r.to)}h`}` : `${day(r.from)}das ${hourNumber(r.from)}h às ${hourNumber(r.to)}h`);
+  // a sequência que chega ao fim da previsão não termina ali: só não sabemos além disso
+  const end = nextHour(hours.at(-1).time);
+  const until = (t) => (t === end ? `pelas próximas ${hours.length} h` : hourNumber(t) === 0 ? 'até meia-noite' : day(t) ? `até ${at(t)}` : `até ${hourNumber(t)}h`);
+  const span = (r) => (r.startsNow ? until(r.to) : `${day(r.from)}das ${hourNumber(r.from)}h às ${hourNumber(r.to)}h`);
 
   const wet = firstRun(hours, (h) => (h.precipitation ?? 0) >= RAIN_MIN);
   const rainPeak = wet ? Math.max(...wet.hours.map((h) => h.precipitation)) : 0;
@@ -68,7 +71,7 @@ export function buildAnswer(hours) {
   // "extremo até 14h" sozinho parece que refresca às 14h: diz até quando o calor forte continua
   const strong = HEAT.find((h) => h.id === 'forte');
   const after = level?.id === 'extremo' && known.length === hours.length ? firstRun(hours.slice(hours.findIndex((h) => h.time === heatRun.from)), (h) => h.feels >= strong.min) : null;
-  const afterLine = after && after.to > heatRun.to ? `Calor forte continua até ${hourNumber(after.to) === 0 ? 'meia-noite' : `${day(after.to)}${hourNumber(after.to)}h`}.` : null;
+  const afterLine = after && after.to > heatRun.to ? `Calor forte continua ${until(after.to)}.` : null;
 
   const lines = (...l) => l.filter(Boolean);
   if (wet && rainPeak >= 10) return { tone: 'chuva', title: rainText, lines: lines(`Até ${rainPeak.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mm/h.`, level && level.id !== 'moderado' ? `${heatText}.` : null, heatLine) };
