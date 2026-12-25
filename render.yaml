@@ -4,7 +4,9 @@ services:
     runtime: node
     plan: free
     region: virginia
-    buildCommand: npm ci --include=dev && npm run build
+    # As duas etapas de bake geram stations.json e flood-streets.json, que não estão no repositório.
+    # Se uma fonte falhar, o app sobe mesmo assim, sem as posições daquela camada.
+    buildCommand: npm ci --include=dev && (npm run bake -- santos || true) && (npm run bake:streets -- santos || true) && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
