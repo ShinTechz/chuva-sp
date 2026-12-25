@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCemadenDate, parseAcc, normalizeStations } from '../sources/cemaden.js';
+import { decodePolyline6, haversine, circlePolygon } from '../lib/geo.js';
+import { createCache } from '../lib/cache.js';
+
+test('data do CEMADEN em UTC', () => {
+  assert.equal(parseCemadenDate('16/12/26 09:10'), '2026-12-16T09:10:00.000Z');
+  assert.equal(parseCemadenDate('lixo'), null);
+});
+
+test('acumulado: "-" é zero, valor inválido é null', () => {
+  assert.equal(parseAcc('-'), 0);
+  assert.equal(parseAcc(4.34), 4.34);
+  assert.equal(parseAcc('abc'), null);
+  assert.equal(parseAcc(-1), null);
+});
+
+test('normaliza estações, filtra por município e marca offline', () => {
+  const region = { cemaden: { ibge: [3548500], staleAfterMin: 90 }, stations: { 1: { coords: [-46.3, -23.9], precision: 'aproximada' } } };
+  const now = Date.parse('2026-12-16T09:30:00Z');
+  const raw = [
+    { idestacao: 1, codibge: 3548500, cidade: 'SANTOS', nomeestacao: 'A', datahoraUltimovalor: '16/12/26 09:10', acc1hr: '-', acc24hr: 3 },
+    { idestacao: 2, codibge: 3548500, cidade: 'SANTOS', nomeestacao: 'B', datahoraUltimovalor: '01/11/25 06:10' },
+    { idestacao: 3, codibge: 9999999, cidade: 'X', nomeestacao: 'C', datahoraUltimovalor: '16/12/26 09:10' },
+  ];
+  const s = normalizeStations(raw, region, now);
+  assert.equal(s.length, 2);
+  assert.equal(s[0].id, '1');
+  assert.equal(s[0].online, true);
+  assert.deepEqual(s[0].coords, [-46.3, -23.9]);
+  assert.equal(s[1].online, false);
+  assert.throws(() => normalizeStations({}, region, now));
+});
+
+test('polyline6 do Valhalla', () => {
+  // ponto único (-23.9677, -46.3339)
+  const enc = (v) => { let n = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (n >= 0x20) { s += String.fromCharCode((0x20 | (n & 0x1f)) + 63); n >>= 5; } return s + String.fromCharCode(n + 63); };
+  const str = enc(Math.round(-23.9677 * 1e6)) + enc(Math.round(-46.3339 * 1e6));
+  assert.deepEqual(decodePolyline6(str), [[-46.3339, -23.9677]]);
+});
+
+test('geo básico', () => {
+  const d = haversine([-46.33, -23.96], [-46.33, -23.97]);
+  assert.ok(d > 1100 && d < 1120);
+  const ring = circlePolygon([-46.33, -23.96], 100, 8);
+  assert.deepEqual(ring[0], ring.at(-1));
+});
+
+test('cache devolve dado antigo quando a fonte falha', async () => {
+  let t = 0;
+  const c = createCache(() => t);
+  const a = await c.get('k', 10, async () => 'v1');
+  assert.equal(a.data, 'v1');
+  t = 20;
+  const b = await c.get('k', 10, async () => { throw new Error('caiu'); });
+  assert.equal(b.data, 'v1');
+  assert.equal(b.stale, true);
+  assert.match(b.error, /caiu/);
+});
+
+test('grade de chuva: malha cobre o bbox e resume a janela', async () => {
+  const { gridPoints, summarizeGrid } = await import('../sources/rainGrid.js');
+  const pts = gridPoints({ bbox: [0, 0, 10, 4], rainGrid: { cols: 5, rows: 2 } });
+  assert.equal(pts.length, 10);
+  assert.deepEqual(pts[0], [1, 1]);
+  const s = summarizeGrid([{ coords: [0, 0], hours: [{ time: 'a', precipitation: 2 }, { time: 'b', precipitation: 5 }, { time: 'c', precipitation: 9 }] }], ['a', 'b']);
+  assert.deepEqual(s[0], { coords: [0, 0], peak: 5, sum: 7 });
+});

@@ -1,0 +1,217 @@
+[
+  {
+    "id": "nsf-ana-santos",
+    "name": "Av. Nossa Senhora de Fátima",
+    "detail": "Trecho perto da Rua Ana Santos",
+    "neighborhood": "Chico de Paula, Zona Noroeste",
+    "coords": [
+      -46.3595,
+      -23.934
+    ],
+    "radiusM": 220,
+    "zone": "noroeste",
+    "tideSensitive": true,
+    "evidence": [
+      {
+        "source": "Diário do Litoral",
+        "date": "2019-02-21",
+        "url": "https://www.diariodolitoral.com.br/cotidiano/chuva-provoca-alagamentos-em-santos-e-sao-vicente/"
+      },
+      {
+        "source": "Diário do Litoral",
+        "date": "2025-06-10",
+        "url": "https://www.diariodolitoral.com.br/santos/video-temporal-provoca-alagamento-em-avenida-na-zona-noroeste-em/"
+      },
+      {
+        "source": "Band",
+        "date": "2025-08-06",
+        "url": "https://www.band.com.br/noticias/fortes-chuvas-causam-alagamentos-e-transtornos-em-santos-sp-202508060950"
+      }
+    ]
+  },
+  {
+    "id": "boris-kauffmann",
+    "name": "Rua Boris Kauffmann",
+    "detail": "Rua inteira",
+    "neighborhood": "Chico de Paula, Zona Noroeste",
+    "coords": [
+      -46.3622,
+      -23.9325
+    ],
+    "radiusM": 180,
+    "zone": "noroeste",
+    "tideSensitive": true,
+    "evidence": [
+      {
+        "source": "Diário do Litoral",
+        "date": "2019-02-21",
+        "url": "https://www.diariodolitoral.com.br/cotidiano/chuva-provoca-alagamentos-em-santos-e-sao-vicente/"
+      }
+    ]
+  },
+  {
+    "id": "martins-fontes",
+    "name": "Av. Martins Fontes",
+    "detail": "Perto do Cemitério do Saboó (Filosofia)",
+    "neighborhood": "Saboó",
+    "coords": [
+      -46.3462,
+      -23.9306
+    ],
+    "radiusM": 220,
+    "zone": "noroeste",
+    "tideSensitive": true,
+    "evidence": [
+      {
+        "source": "Diário do Litoral",
+        "date": "2019-02-21",
+        "url": "https://www.diariodolitoral.com.br/cotidiano/chuva-provoca-alagamentos-em-santos-e-sao-vicente/"
+      },
+      {
+        "source": "Band",
+        "date": "2025-08-06",
+        "url": "https://www.band.com.br/noticias/fortes-chuvas-causam-alagamentos-e-transtornos-em-santos-sp-202508060950"
+      }
+    ]
+  },
+  {
+    "id": "rangel-pestana",
+    "name": "Av. Rangel Pestana",
+    "detail": "Trecho do Jabaquara",
+    "neighborhood": "Jabaquara / Vila Mathias",
+    "coords": [
+      -46.339,
+      -23.942
+    ],
+    "radiusM": 200,
+    "zone": "centro",
+    "tideSensitive": false,
+    "evidence": [
+      {
+        "source": "Band",
+        "date": "2025-08-06",
+        "url": "https://www.band.com.br/noticias/fortes-chuvas-causam-alagamentos-e-transtornos-em-santos-sp-202508060950"
+      }
+    ]
+  },
+  {
+    "id": "francisco-manoel",
+    "name": "Av. Francisco Manoel",
+    "detail": "Cruzamento com a Rua Waldemar Leão",
+    "neighborhood": "Jabaquara",
+    "coords": [
+      -46.3373,
+      -23.9433
+    ],
+    "radiusM": 160,
+    "zone": "centro",
+    "tideSensitive": false,
+    "evidence": [
+      {
+        "source": "Band",
+        "date": "2025-08-06",
+        "url": "https://www.band.com.br/noticias/fortes-chuvas-causam-alagamentos-e-transtornos-em-santos-sp-202508060950"
+      }
+    ]
+  },
+  {
+    "id": "campos-melo",
+    "name": "Rua Campos Melo",
+    "detail": "E ruas próximas",
+    "neighborhood": "Vila Nova / Vila Mathias",
+    "coords": [
+      -46.3204,
+      -23.9467
+    ],
+    "radiusM": 220,
+    "zone": "centro",
+    "tideSensitive": true,
+    "evidence": [
+      {
+        "source": "Diário do Litoral",
+        "date": "2019-02-21",
+        "url": "https://www.diariodolitoral.com.br/cotidiano/chuva-provoca-alagamentos-em-santos-e-sao-vicente/"
+      }
+    ]
+  },
+  {
+    "id": "nebias-orla",
+    "name": "Av. Conselheiro Nébias",
+    "detail": "Trecho perto da praia",
+    "neighborhood": "Boqueirão",
+    "coords": [
+      -46.324,
+      -23.9691
+    ],
+    "radiusM": 200,
+    "zone": "orla",
+    "tideSensitive": true,
+    "evidence": [
+      {
+        "source": "Band",
+        "date": "2025-08-06",
+        "url": "https://www.band.com.br/noticias/fortes-chuvas-causam-alagamentos-e-transtornos-em-santos-sp-202508060950"
+      }
+    ]
+  },
+  {
+    "id": "pedro-de-toledo",
+    "name": "Rua Gov. Pedro de Toledo",
+    "detail": "Trecho perto da praia",
+    "neighborhood": "Boqueirão",
+    "coords": [
+      -46.3248,
+      -23.9703
+    ],
+    "radiusM": 160,
+    "zone": "orla",
+    "tideSensitive": true,
+    "evidence": [
+      {
+        "source": "Band",
+        "date": "2025-08-06",
+        "url": "https://www.band.com.br/noticias/fortes-chuvas-causam-alagamentos-e-transtornos-em-santos-sp-202508060950"
+      }
+    ]
+  },
+  {
+    "id": "francisco-glicerio",
+    "name": "Av. Gen. Francisco Glicério",
+    "detail": "Trecho do Boqueirão",
+    "neighborhood": "Boqueirão",
+    "coords": [
+      -46.3266,
+      -23.9576
+    ],
+    "radiusM": 180,
+    "zone": "orla",
+    "tideSensitive": false,
+    "evidence": [
+      {
+        "source": "Band",
+        "date": "2025-08-06",
+        "url": "https://www.band.com.br/noticias/fortes-chuvas-causam-alagamentos-e-transtornos-em-santos-sp-202508060950"
+      }
+    ]
+  },
+  {
+    "id": "praca-washington",
+    "name": "Praça Washington",
+    "detail": "Perto da Rua Santa Catarina",
+    "neighborhood": "José Menino",
+    "coords": [
+      -46.3529,
+      -23.9665
+    ],
+    "radiusM": 170,
+    "zone": "orla",
+    "tideSensitive": true,
+    "evidence": [
+      {
+        "source": "Diário do Litoral",
+        "date": "2019-02-21",
+        "url": "https://www.diariodolitoral.com.br/cotidiano/chuva-provoca-alagamentos-em-santos-e-sao-vicente/"
+      }
+    ]
+  }
+]

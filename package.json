@@ -1,0 +1,33 @@
+{
+  "name": "chuva-santos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chuva e alagamento por horário e rota, com dados abertos. MVP local, começando por Santos (SP).",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "vite",
+    "build": "vite build",
+    "start": "node server/index.js --serve-dist",
+    "test": "node --test server/tests/*.test.js",
+    "bake": "node scripts/bake-region.mjs",
+    "bake:streets": "node scripts/bake-streets.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/rubik": "^5.3.1",
+    "maplibre-gl": "^5.24.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "pbf": "^5.2.1",
+    "vite": "^8.4.4"
+  }
+}
