@@ -14,14 +14,18 @@ export async function api(path, { method = 'GET', body, headers = {}, timeoutMs 
       body: body ? JSON.stringify(body) : undefined,
       signal: ctrl.signal,
     });
-    const data = await res.json().catch(() => ({}));
+    const data = await res.json().catch((e) => {
+      if (ctrl.signal.aborted) throw ctrl.signal.reason ?? e; // cancelado no meio da resposta: não é uma resposta vazia
+      if (res.ok) throw new ApiError('O servidor respondeu algo inesperado. Tente de novo.', res.status);
+      return {};
+    });
     if (!res.ok) throw new ApiError(data.error || `Erro ${res.status}`, res.status, data);
     return data;
   } catch (e) {
     if (e instanceof ApiError) throw e;
     if (e.name === 'AbortError' && signal?.aborted) throw e;
     if (e.name === 'TimeoutError' || ctrl.signal.aborted) throw new ApiError('O servidor demorou a responder.', 0);
-    throw new ApiError('Sem conexão com o servidor local. Ele está rodando?', 0);
+    throw new ApiError('Sem conexão com o servidor. Verifique a internet e tente de novo.', 0);
   } finally {
     clearTimeout(t);
   }

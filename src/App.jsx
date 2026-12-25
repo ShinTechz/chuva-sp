@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './map/MapView.jsx';
 import Sheet from './components/Sheet.jsx';
 import Icon from './components/Icon.jsx';
+import AnswerCard from './components/AnswerCard.jsx';
 import RainStrip from './components/RainStrip.jsx';
 import PeriodChips from './components/PeriodChips.jsx';
 import SearchPanel from './components/SearchPanel.jsx';
@@ -52,7 +53,7 @@ export default function App() {
   const [routeErr, setRouteErr] = useState('');
   const [routeTry, setRouteTry] = useState(0);
   const [choice, setChoice] = useState('primary');
-  const [layers, setLayers] = useState({ rain: true, hazards: true, gauges: true, reports: true });
+  const [layers, setLayers] = useState({ heat: true, rain: true, hazards: true, gauges: true, reports: true });
   const [layersOpen, setLayersOpen] = useState(false);
   const [pick, setPick] = useState(null); // 'from' | 'to' | 'report' | 'home' | 'work' | 'new'
   const [reportPoint, setReportPoint] = useState(null);
@@ -90,6 +91,7 @@ export default function App() {
       setReports((rs) => (rs.some((r) => r.id === msg.report.id) ? rs : [...rs, msg.report]));
       clearTimeout(soon.current); soon.current = setTimeout(loadCond, 800);
     }
+    if (msg.type === 'report:update') setReports((rs) => rs.map((r) => (r.id === msg.report.id ? msg.report : r)));
     if (msg.type === 'report:expired') setReports((rs) => rs.filter((r) => !msg.ids.includes(r.id)));
     if (msg.type === 'conditions:changed') loadCond();
   });
@@ -186,6 +188,15 @@ export default function App() {
     say('Relato enviado. Já aparece para todos e some em 3 horas.');
   };
 
+  const voteReport = async (id, still) => {
+    try {
+      const r = await api(`/api/reports/${id}/vote?region=${regionId}`, { method: 'POST', body: { still }, headers: { 'x-device-id': deviceId() } });
+      setReports((rs) => (r.removed ? rs.filter((x) => x.id !== id) : rs.map((x) => (x.id === id ? r.report : x))));
+      loadCond();
+      say(r.removed ? 'Obrigado. O relato saiu do mapa.' : still ? 'Obrigado. O relato continua no mapa por mais 3 horas.' : 'Obrigado. O relato sai quando mais alguém confirmar que passou.');
+    } catch (e) { say(e.message); }
+  };
+
   const locateMe = async () => {
     try { const c = await getLocation(); setFocus({ coords: c, zoom: 15, t: Date.now() }); if (!inRegion(c)) say(`Você está fora de ${region.name}; o app cobre só a cidade por enquanto.`); }
     catch { say('Não foi possível obter sua localização. Verifique a permissão do navegador.'); }
@@ -208,9 +219,8 @@ export default function App() {
   const cityOnline = online.filter((s) => fold(s.city) === fold(region?.name));
   const cityWet = cityOnline.filter((s) => (s.acc.h1 ?? 0) > 0);
   const flooded = (cond?.hazards || []).filter((h) => h.status === 'alagado').length;
-  const DIRS = ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'];
   const w = cond?.weather;
-  const wx = w && w.temperature != null ? { temp: Math.round(w.temperature), wind: Math.round(w.windKmh ?? 0), dir: w.windDir, dirName: w.windDir != null ? DIRS[Math.round(w.windDir / 45) % 8] : null } : null;
+  const wx = w && w.temperature != null ? { temp: Math.round(w.temperature), feels: w.feels != null ? Math.round(w.feels) : null } : null;
   const risky = (cond?.hazards || []).filter((h) => h.status === 'risco').length;
 
   const sheetH = () => {
@@ -226,7 +236,7 @@ export default function App() {
         <Icon name="rain" size={56} />
         <h1>Não deu para abrir o app</h1>
         <p>{metaErr}</p>
-        <p className="fine">Na pasta do projeto, rode <code>npm run dev</code>.</p>
+        {import.meta.env.DEV && <p className="fine">Na pasta do projeto, rode <code>npm run dev</code>.</p>}
         <button type="button" className="btn btn--primary" onClick={loadMeta}>Tentar de novo</button>
       </main>
     );
@@ -243,28 +253,28 @@ export default function App() {
     <div className={`app app--${mode} snap--${snap}`}>
       <h1 className="sr-only">Chuva em {region.name}</h1>
       <MapView region={region} theme={theme} period={period} layers={layers} hazards={cond?.hazards} rainGrid={cond?.rainGrid} gauges={cond?.gauges} reports={reports}
-        route={route} choice={choice} from={from} to={to} me={me} pickMode={pick} onPick={onPick} focus={focus} onError={setMapErr} padding={padding} />
+        route={route} choice={choice} from={from} to={to} me={me} pickMode={pick} onPick={onPick} focus={focus} onError={setMapErr} onVote={voteReport} padding={padding} />
 
       {/* topo do mapa */}
       {!desktop && routeHeader && <div className="float-top">{routeHeader}</div>}
       {mode !== 'route' && (
         <div className="topbar">
-          <div className="status" role="status" aria-label={wx ? `${headline}. ${liveTxt}. ${wx.temp} graus, vento de ${wx.wind} quilômetros por hora${wx.dirName ? ` vindo de ${wx.dirName}` : ''}` : undefined}>
+          <button type="button" className="fab" onClick={() => setMenuOpen(true)} aria-label="Abrir menu e configurações" aria-haspopup="dialog"><Icon name="menu" /></button>
+          <div className="status" role="status" aria-label={wx ? `${headline}. ${liveTxt}. ${wx.temp} graus${wx.feels !== null ? `, sensação de ${wx.feels}` : ''}` : undefined}>
             <span className={`status__live status__live--${live}`} aria-hidden="true" />
             <span aria-hidden={wx ? 'true' : undefined}>
               <strong>{headline}</strong>
-              <span className="status__sub">{liveTxt}{wx && <><span className="status__sep" />{wx.temp}°<span className="status__sep" /><Icon name="wind" size={16} />{wx.wind} km/h</>}</span>
+              <span className="status__sub">{liveTxt}{wx && <><span className="status__sep" />{wx.temp}°{wx.feels !== null && <><span className="status__sep" />sensação {wx.feels}°</>}</>}</span>
             </span>
           </div>
         </div>
       )}
       <div className="fab-stack">
-        <button type="button" className="fab" onClick={() => setMenuOpen(true)} aria-label="Abrir menu e configurações" aria-haspopup="dialog"><Icon name="menu" /></button>
         <button type="button" className="fab" onClick={() => setLayersOpen((o) => !o)} aria-expanded={layersOpen} aria-label="Camadas do mapa"><Icon name="layers" /></button>
         <button type="button" className="fab" onClick={locateMe} aria-label="Mostrar minha localização"><Icon name="locate" /></button>
         <button type="button" className="fab fab--sos" onClick={() => setSosOpen(true)} aria-label="SOS: telefones de emergência"><span>SOS</span></button>
       </div>
-      <LayersPanel open={layersOpen} onClose={() => setLayersOpen(false)} layers={layers} onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id] }))} theft={region.layers.theft} />
+      <LayersPanel open={layersOpen} onClose={() => setLayersOpen(false)} layers={layers} onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id] }))} />
       {desktop && <Legend />}
 
       <div className="actions">
@@ -293,6 +303,10 @@ export default function App() {
         {mode === 'home' && (
           <>
             <button type="button" className="where" onClick={() => openSearch('to')}><Icon name="search" /><span>Para onde?</span></button>
+            <section className="card card--hero" aria-label={`Previsão em ${region.name}`}>
+              <AnswerCard outlook={cond?.outlook} loading={condState === 'loading' && !cond} error={condErr || forecastSrc?.error} onRetry={loadCond} />
+              {forecastSrc?.stale && forecastSrc.fetchedAt && <p className="note note--warn">Previsão de {relTime(forecastSrc.fetchedAt)}: a fonte não respondeu agora.</p>}
+            </section>
             <div className="places" role="list" aria-label="Lugares salvos">
               <button type="button" role="listitem" className="place" onClick={() => goPlace('home')}><Icon name="home" size={24} /><span>Casa</span></button>
               <button type="button" role="listitem" className="place" onClick={() => goPlace('work')}><Icon name="work" size={24} /><span>Trabalho</span></button>
@@ -301,11 +315,9 @@ export default function App() {
               ))}
             </div>
 
-            <section className="card card--hero" aria-label={`Chuva em ${region.name}`}>
-              <RainStrip compact window={win} zoneName={zone?.name} day={period === 'agora' ? null : dayOf(period)} tide={cond?.tide?.hours} tideHigh={cond?.tide?.highThreshold ?? null} loading={condState === 'loading'} error={condErr || forecastSrc?.error}>
-                <PeriodChips periods={meta.periods} value={period} onChange={setPeriod} dayOf={dayOf} />
-              </RainStrip>
-              {forecastSrc?.stale && forecastSrc.fetchedAt && <p className="note note--warn">Previsão de {relTime(forecastSrc.fetchedAt)}: a fonte não respondeu agora.</p>}
+            <section className="when" aria-label="Período mostrado no mapa">
+              <h2 className="when__h">Mostrar no mapa</h2>
+              <PeriodChips periods={meta.periods} value={period} onChange={setPeriod} dayOf={dayOf} />
             </section>
 
             <Collapse
@@ -337,10 +349,16 @@ export default function App() {
             {!from ? (
               <div className="empty"><Icon name="dot" size={36} /><p>Escolha de onde você sai para comparar as rotas.</p><button type="button" className="btn btn--primary" onClick={() => openSearch('from')}>Escolher origem</button></div>
             ) : routeState === 'loading' ? (
-              <div aria-busy="true"><div className="skel skel--card" /><div className="skel skel--card" /><span className="sr-only">Calculando rotas…</span></div>
+              <div className="seek" role="status"><span className="seek__road" aria-hidden="true"><Icon name={travel === 'pedestrian' ? 'walk' : 'car'} size={30} /></span><p>Procurando o caminho com menos risco…</p></div>
             ) : routeState === 'error' ? (
               <div className="note note--error" role="alert"><p>{routeErr}</p><button type="button" className="btn btn--soft" onClick={() => setRouteTry((n) => n + 1)}>Tentar de novo</button></div>
             ) : route && <RouteCards route={route} choice={choice} onChoice={setChoice} hazards={cond?.hazards || []} />}
+            {route?.departure && routeState === 'ok' && (
+              <section className={`depart ${route.departure.wait ? 'is-wait' : ''}`} aria-label="Melhor hora para sair">
+                <Icon name="clock" size={30} />
+                <div><strong>{route.departure.title}</strong><p>{route.departure.text}</p></div>
+              </section>
+            )}
             <section className="card card--hero" aria-label="Chuva no destino">
               <RainStrip compact window={win} zoneName={zone?.name} day={period === 'agora' ? null : dayOf(period)} tide={cond?.tide?.hours} tideHigh={cond?.tide?.highThreshold ?? null} loading={condState === 'loading'} error={condErr} />
             </section>

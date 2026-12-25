@@ -65,5 +65,5 @@ test('grade de chuva: malha cobre o bbox e resume a janela', async () => {
   assert.equal(pts.length, 10);
   assert.deepEqual(pts[0], [1, 1]);
   const s = summarizeGrid([{ coords: [0, 0], hours: [{ time: 'a', precipitation: 2 }, { time: 'b', precipitation: 5 }, { time: 'c', precipitation: 9 }] }], ['a', 'b']);
-  assert.deepEqual(s[0], { coords: [0, 0], peak: 5, sum: 7 });
+  assert.deepEqual(s[0], { coords: [0, 0], peak: 5, sum: 7, probability: null, feels: null });
 });

@@ -7,7 +7,11 @@ Previsão de chuva por horário, pontos de alagamento e rotas que desviam deles.
 ## O que faz
 
 - **Mapa sempre vivo**: a tela inicial já mostra a chuva como um campo contínuo sobre a cidade (previsão da grade + pluviômetros, interpolados), as ruas em risco pintadas inteiras em âmbar e as alagadas agora em azul elétrico com hachura. Ícones só aparecem de perto (zoom 14+). Cada camada liga e desliga no botão de camadas.
-- **Topo ao vivo**: bolinha verde pulsando enquanto a conexão está ativa, temperatura e vento (km/h e direção) do Open-Meteo.
+- **Uma resposta só, com horário**: "Calor forte até 17h. Sensação de até 38° às 13h. Horário menos quente: amanhã às 5h. Sem chuva prevista nas próximas 24 h.", com o hora a hora embaixo. Usa o pior ponto da cidade em cada hora.
+- **Zonas de calor e chuva** no mapa, com os valores escritos, em três faixas de sensação térmica (27°, 32° e 41°).
+- **Rota com motivo e melhor hora para sair**: diz o que a rota evita e compara sair agora e nas próximas 3 horas.
+- **Relatos com voto**: "Ainda está" renova por 3 h; "Já passou" remove com dois votos a mais ou com o voto de quem relatou.
+- **Topo ao vivo**: bolinha verde pulsando enquanto a conexão está ativa, temperatura e sensação do Open-Meteo.
 - **Régua de chuva por hora** para Agora (próximas 3 h), manhã, tarde ou noite (hoje ou amanhã, automaticamente), com a maré embaixo de cada hora.
 - **"Para onde?" e rotas lado a lado**: "Mais rápida" (com os pontos de risco que cruza) contra "Mais segura" ("Desvia N pontos, +X min"). O desvio só é oferecido se o acréscimo for razoável (até +50% ou +12 min). Quando não há desvio possível, aparece "Única rota" com o aviso.
 - **Casa, Trabalho e lugares salvos** no próprio aparelho, sem conta. **SOS** com Defesa Civil (199), Bombeiros, SAMU e PM, e botão de compartilhar a localização.
@@ -34,7 +38,7 @@ Outros comandos:
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | 30 testes (risco, período Agora, grade de chuva, série dos pluviômetros, ruas dos pontos, CEMADEN, cache, relatos, rotas) |
+| `npm test` | 39 testes (resposta com horário, melhor hora para sair, votos, risco, período Agora, grade de chuva, série dos pluviômetros, ruas dos pontos, CEMADEN, cache, relatos, rotas) |
 | `npm run build` e depois `npm start` | Versão de produção num processo só, em http://localhost:8787 |
 | `npm run bake -- santos` | Regera a posição aproximada dos pluviômetros (Nominatim, 1 req/s) |
 | `npm run bake:streets -- santos` | Regera a geometria das ruas de cada ponto de alagamento a partir dos tiles OSM (zoom 14) |

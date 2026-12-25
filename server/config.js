@@ -17,6 +17,7 @@ export const config = {
     ttlMs: 3 * 60 * 60_000, // relato expira em 3 h
     maxPerDevice: 3, // por janela
     maxPerIp: 10,
+    maxVotesPerIp: 30,
     windowMs: 15 * 60_000,
     minIntervalMs: 60_000,
   },

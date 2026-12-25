@@ -57,7 +57,7 @@ export default function SettingsDrawer({ open, onClose, theme, onTheme, places, 
           <h3 id="d-sobre" className="drawer__h">Sobre</h3>
           <ul className="kinds">
             <li><strong>Medido</strong>: chuva dos pluviômetros do CEMADEN e relatos de quem está na rua.</li>
-            <li><strong>Previsão</strong>: chuva por hora, temperatura, vento e maré (modelos do Open-Meteo).</li>
+            <li><strong>Previsão</strong>: chuva por hora, sensação térmica, temperatura e maré (modelos do Open-Meteo).</li>
             <li><strong>Estimativa nossa</strong>: "pode alagar". Junta a previsão com a maré nos pontos que já alagaram segundo notícias. Não é calibrada com histórico.</li>
           </ul>
           <p className="fine">Não existe lista oficial aberta de ruas que alagam em Santos nem trânsito ao vivo aberto. Em emergência, ligue 199.</p>

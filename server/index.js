@@ -14,6 +14,8 @@ import { geocode, reverse } from './sources/geocode.js';
 import { planRoute } from './sources/routing.js';
 import { gaugeSeries } from './lib/series.js';
 import { buildHazards, nowLocalIn, periodWindow, PERIODS } from './lib/risk.js';
+import { outlookHours, buildAnswer } from './lib/outlook.js';
+import { bestDeparture, whyRoute } from './lib/departure.js';
 import { createReportStore, createRateLimiter, validateReport, ValidationError } from './reports.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -23,6 +25,7 @@ const serveDist = process.argv.includes('--serve-dist');
 const cache = createCache();
 const store = createReportStore({ file: join(here, 'data', 'reports.json'), ttlMs: config.reports.ttlMs });
 const byDevice = createRateLimiter({ max: config.reports.maxPerDevice, windowMs: config.reports.windowMs, minIntervalMs: config.reports.minIntervalMs });
+const votesByIp = createRateLimiter({ max: config.reports.maxVotesPerIp, windowMs: config.reports.windowMs });
 const byIp = createRateLimiter({ max: config.reports.maxPerIp, windowMs: config.reports.windowMs });
 
 // ---------- dados ----------
@@ -44,7 +47,7 @@ function weatherNow(region, forecast) {
   const z = zones.orla?.current?.temperature != null ? zones.orla : Object.values(zones).find((x) => x.current?.temperature != null);
   if (!z) return null;
   const c = z.current;
-  return { time: c.time, temperature: c.temperature, windKmh: c.windKmh, windDir: c.windDir, gustKmh: c.gustKmh, precipitation: c.precipitation };
+  return { time: c.time, temperature: c.temperature, feels: c.feels, windKmh: c.windKmh, windDir: c.windDir, gustKmh: c.gustKmh, precipitation: c.precipitation };
 }
 
 async function conditions(region, periodId) {
@@ -56,6 +59,7 @@ async function conditions(region, periodId) {
   const windows = {};
   for (const [zid, z] of Object.entries(forecast.data?.zones || {})) windows[zid] = periodWindow(z.hours, periodId, nowLocal);
   const anyWindow = Object.values(windows)[0];
+  const next = outlookHours(forecast.data, nowLocal);
   const rainGrid = grid.data && anyWindow ? summarizeGrid(grid.data, anyWindow.hours.map((h) => h.time)) : null;
   return {
     region: region.id,
@@ -63,6 +67,7 @@ async function conditions(region, periodId) {
     nowLocal,
     generatedAt: new Date().toISOString(),
     forecast: forecast.data ? { modelNote: forecast.data.modelNote, current: Object.fromEntries(Object.entries(forecast.data.zones).map(([k, z]) => [k, z.current])) } : null,
+    outlook: { answer: buildAnswer(next), hours: next },
     windows,
     rainGrid,
     tide: tide.data,
@@ -104,6 +109,12 @@ async function readBody(req, limit = 4096) {
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { throw new ValidationError('JSON inválido.'); }
 }
+
+const deviceOf = (req) => {
+  const id = String(req.headers['x-device-id'] || '');
+  if (!/^[\w-]{8,64}$/.test(id) || id === '__proto__') throw new ValidationError('Identificador do dispositivo ausente.');
+  return id;
+};
 
 const parseCoords = (s) => {
   const m = /^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec(String(s || ''));
@@ -175,11 +186,14 @@ async function handle(req, res) {
     const key = `route:${region.id}:${from}:${to}:${mode}:${c.hazards.map((h) => h.id + h.status).join('|')}`;
     const r = await cache.get(key, config.ttl.route, () => planRoute({ from, to, mode, hazards: c.hazards }));
     if (!r.data) return fail(res, 502, 'O serviço de rotas não respondeu. Tente de novo em instantes.', { detail: r.error });
-    return json(res, 200, { ...r.data, period, computedAt: new Date(r.fetchedAt).toISOString() });
+    const grid = (await cache.get(`grid:${region.id}`, config.ttl.rainGrid, () => getRainGrid(region))).data;
+    const start = period === 'agora' ? c.nowLocal : Object.values(c.windows)[0]?.hours[0]?.time;
+    const recommended = r.data.outcome === 'desvio' ? r.data.alternative : r.data.primary;
+    const departure = grid && start ? bestDeparture(recommended, grid, start < c.nowLocal ? c.nowLocal : start, mode) : null;
+    return json(res, 200, { ...r.data, why: whyRoute(r.data, c.hazards), departure, period, computedAt: new Date(r.fetchedAt).toISOString() });
   }
   if (req.method === 'POST' && p === '/api/reports') {
-    const device = String(req.headers['x-device-id'] || '').slice(0, 64);
-    if (!/^[\w-]{8,64}$/.test(device)) return fail(res, 400, 'Identificador do dispositivo ausente.');
+    const device = deviceOf(req);
     const ip = clientIp(req);
     for (const [lim, key] of [[byDevice, device], [byIp, ip]]) {
       const ok = lim.check(key);
@@ -188,9 +202,23 @@ async function handle(req, res) {
     const clean = validateReport(await readBody(req), region);
     byDevice.hit(device);
     byIp.hit(ip);
-    const report = store.add(clean, region.id);
+    const report = store.add(clean, region.id, device);
     broadcast(region.id, { type: 'report:new', report });
     return json(res, 201, { report });
+  }
+  const voted = /^\/api\/reports\/([\w-]{36})\/vote$/.exec(p);
+  if (req.method === 'POST' && voted) {
+    const device = deviceOf(req);
+    const ip = clientIp(req);
+    const ok = votesByIp.check(ip);
+    if (!ok.ok) return fail(res, 429, `Muitos votos seguidos. Tente de novo em ${Math.ceil(ok.retryAfterS / 60)} min.`);
+    const { still } = await readBody(req);
+    if (typeof still !== 'boolean') return fail(res, 400, 'Informe se ainda está assim.');
+    const r = store.vote(voted[1], region.id, device, still);
+    if (!r) return fail(res, 404, 'Este relato já saiu do mapa.');
+    votesByIp.hit(ip);
+    broadcast(region.id, r.removed ? { type: 'report:expired', ids: [voted[1]] } : { type: 'report:update', report: r.report });
+    return json(res, 200, r);
   }
   if (req.method === 'GET' && p === '/api/health') {
     return json(res, 200, { ok: true, clients: clients.size, uptimeS: Math.round(process.uptime()) });

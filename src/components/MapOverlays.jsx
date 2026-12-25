@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import Icon from './Icon.jsx';
 
 const LAYERS = [
+  { id: 'heat', icon: 'thermo', label: 'Calor', hint: 'Sensação por área' },
   { id: 'rain', icon: 'rain', label: 'Chuva', hint: 'Previsão por área' },
   { id: 'hazards', icon: 'flood', label: 'Alagamentos e risco', hint: 'Ruas e pontos' },
   { id: 'gauges', icon: 'gauge', label: 'Pluviômetros', hint: 'Chuva medida' },
@@ -9,7 +10,7 @@ const LAYERS = [
 ];
 
 /** Painel de camadas (botão redondo no mapa, como no Life360) */
-export function LayersPanel({ open, onClose, layers, onToggle, theft }) {
+export function LayersPanel({ open, onClose, layers, onToggle }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!open) return;
@@ -33,13 +34,8 @@ export function LayersPanel({ open, onClose, layers, onToggle, theft }) {
             <span>{layers[l.id] ? 'Ligada' : 'Desligada'}</span>
           </button>
         ))}
-        <button type="button" className="tile" aria-pressed="false" disabled aria-describedby="theft-note">
-          <Icon name="sos" size={30} />
-          <strong>{theft.label}</strong>
-          <span>Em breve</span>
-        </button>
       </div>
-      <p id="theft-note" className="fine">{theft.label}: {theft.note}</p>
+      <Legend />
     </div>
   );
 }
@@ -50,6 +46,7 @@ export function Legend() {
       <span><i className="lg lg--flood" />Alagado</span>
       <span><i className="lg lg--risk" />Pode alagar</span>
       <span><i className="lg lg--rain" />Chuva</span>
+      <span><i className="lg lg--heat" />Sensação de 27°, 32° e 41°</span>
     </div>
   );
 }

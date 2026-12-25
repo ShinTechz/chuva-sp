@@ -55,6 +55,7 @@ export function RouteCards({ route, choice, onChoice, hazards }) {
   const two = !!route.alternative;
   return (
     <div className="rcards">
+      {route.why && <p className="why"><strong>{two ? 'Por que a mais segura' : 'Por que esta rota'}</strong>{route.why}</p>}
       {msg && <p className={`rmsg rmsg--${route.outcome}`} role="status">{msg}</p>}
       <div role="radiogroup" aria-label="Escolha a rota destacada no mapa" className={`rcards__list ${two ? 'is-two' : ''}`}>
         <RouteCard kind="primary" r={route.primary} hazardsById={byId} best={!bestIsAlt} solo={!two} selected={choice === 'primary'} onSelect={() => onChoice('primary')} />

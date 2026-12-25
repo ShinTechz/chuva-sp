@@ -30,3 +30,24 @@ test('relatos expiram', () => {
   assert.equal(s.list('santos').length, 0);
   assert.deepEqual(s.sweep(), [r.id]);
 });
+
+test('voto: confirmar renova, negar remove com duas pessoas ou com quem relatou', () => {
+  let t = 0;
+  const s = createReportStore({ file: null, ttlMs: 100, now: () => t });
+  const clean = { lat: 1, lon: 1, rain: 'nao', water: 'alagado' };
+  const a = s.add(clean, 'santos', 'autor');
+  assert.equal(a.device, undefined);
+  t = 60;
+  const ok = s.vote(a.id, 'santos', 'p1', true);
+  assert.equal(ok.report.still, 1);
+  assert.equal(ok.report.votes, undefined);
+  t = 120;
+  assert.equal(s.list('santos').length, 1);
+  assert.equal(s.vote(a.id, 'santos', 'p2', false).removed, false);
+  assert.equal(s.vote(a.id, 'santos', 'p2', false).removed, false);
+  assert.equal(s.vote(a.id, 'santos', 'p3', false).removed, false);
+  assert.equal(s.vote(a.id, 'santos', 'p4', false).removed, true);
+  assert.equal(s.vote(a.id, 'santos', 'p5', true), null);
+  const b = s.add(clean, 'santos', 'autor');
+  assert.equal(s.vote(b.id, 'santos', 'autor', false).removed, true);
+});

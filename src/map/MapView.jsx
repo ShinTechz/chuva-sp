@@ -5,7 +5,7 @@ import { baseStyle } from './style.js';
 import { THEMES } from './palette.js';
 import { installImages } from './images.js';
 import { computeHazardStreets } from './hazardStreets.js';
-import { renderRainField } from './rainField.js';
+import { renderRainField, renderHeatField } from './fields.js';
 import { WATER_LABEL, RAIN_LABEL, relTime, minutes, historyText, riskShort } from '../lib/format.js';
 
 const EMPTY = { type: 'FeatureCollection', features: [] };
@@ -14,7 +14,7 @@ const pt = (coords, properties = {}) => ({ type: 'Feature', properties, geometry
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const SOURCES = ['hazard-streets', 'hazard-points', 'gauges', 'reports', 'route-other', 'route-best', 'route-tail', 'endpoints'];
+const SOURCES = ['hazard-streets', 'hazard-points', 'gauges', 'reports', 'route-other', 'route-best', 'route-tail', 'endpoints', 'values'];
 
 function installLayers(map, t) {
   installImages(map, t);
@@ -54,6 +54,11 @@ function installLayers(map, t) {
     'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-offset': [0, 1.4], 'text-anchor': 'top' },
     paint: { 'text-color': t.labelStrong, 'text-halo-color': t.halo, 'text-halo-width': 1.8 } });
 
+  // valores escritos no mapa, como na TV: sensação e, quando chove, o pico da hora
+  map.addLayer({ id: 'values', type: 'symbol', source: 'values', layout: {
+    'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 15, 'text-padding': 14, 'text-line-height': 1.15 },
+    paint: { 'text-color': t.labelStrong, 'text-halo-color': t.halo, 'text-halo-width': 2.2 } });
+
   // ícone só de perto: de longe a rua pintada já conta a história
   map.addLayer({ id: 'hazard-points', type: 'symbol', source: 'hazard-points', minzoom: 14, filter: ['!=', ['get', 'status'], 'normal'], layout: {
     'icon-image': ['concat', 'hz-', ['get', 'status']], 'icon-allow-overlap': true,
@@ -65,21 +70,21 @@ function installLayers(map, t) {
     'circle-stroke-color': ['match', ['get', 'role'], 'from', t.route, '#FFFFFF'], 'circle-stroke-width': 3 } });
 }
 
-/** Campo de chuva como imagem georreferenciada, abaixo das ruas. */
-function setRain(map, field) {
-  const src = map.getSource('rain');
-  if (!field) { if (map.getLayer('rain')) map.setLayoutProperty('rain', 'visibility', 'none'); return; }
+/** Campo (chuva ou calor) como imagem georreferenciada, abaixo das ruas; a chuva fica sobre o calor. */
+function setField(map, id, field) {
+  const src = map.getSource(id);
+  if (!field) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); return; }
   if (src) src.updateImage(field);
   else {
-    map.addSource('rain', { type: 'image', ...field });
-    map.addLayer({ id: 'rain', type: 'raster', source: 'rain', paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': 1 } },
-      map.getLayer('road-casing') ? 'road-casing' : undefined);
+    map.addSource(id, { type: 'image', ...field });
+    const above = id === 'heat' && map.getLayer('rain') ? 'rain' : map.getLayer('road-casing') ? 'road-casing' : undefined;
+    map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-resampling': 'linear', 'raster-fade-duration': 0, 'raster-opacity': 1 } }, above);
   }
-  map.setLayoutProperty('rain', 'visibility', 'visible');
+  map.setLayoutProperty(id, 'visibility', 'visible');
 }
 
 /** Mapa sempre vivo: chuva, ruas alagadas e risco aparecem o tempo todo; a rota entra por cima. */
-export default function MapView({ region, theme, period, layers, hazards, rainGrid, gauges, reports, route, choice, from, to, me, pickMode, onPick, focus, onError, padding }) {
+export default function MapView({ region, theme, period, layers, hazards, rainGrid, gauges, reports, route, choice, from, to, me, pickMode, onPick, focus, onError, onVote, padding }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const data = useRef({});
@@ -89,7 +94,10 @@ export default function MapView({ region, theme, period, layers, hazards, rainGr
     gauges: period === 'agora' ? (gauges?.stations || []).filter((s) => s.online && s.coords).map((s) => ({ coords: s.coords, h1: s.acc.h1 ?? 0 })) : [],
     bbox: region.bbox, cols: region.rainGrid?.cols || 7, rows: region.rainGrid?.rows || 5, theme,
   }), [rainGrid, gauges, period, theme, region]);
-  data.current = { baked: region.floodStreets, hazards, rainField, gauges, reports, route, choice, from, to, me, layers };
+  const heatField = useMemo(() => renderHeatField({ grid: rainGrid, bbox: region.bbox, cols: region.rainGrid?.cols || 7, rows: region.rainGrid?.rows || 5 }), [rainGrid, region]);
+  const vote = useRef(onVote);
+  vote.current = onVote;
+  data.current = { baked: region.floodStreets, hazards, rainGrid, rainField, heatField, gauges, reports, route, choice, from, to, me, layers };
   const markers = useRef([]);
   const readyRef = useRef(false);
 
@@ -100,11 +108,16 @@ export default function MapView({ region, theme, period, layers, hazards, rainGr
     const L = d.layers;
     const hz = L.hazards ? d.hazards || [] : [];
     const set = (id, v) => map.getSource(id)?.setData(v);
-    setRain(map, L.rain ? d.rainField : null);
+    setField(map, 'heat', L.heat ? d.heatField : null);
+    setField(map, 'rain', L.rain ? d.rainField : null);
+    set('values', fc((d.rainGrid || []).map((g) => {
+      const label = [L.heat && g.feels !== null ? `${Math.round(g.feels)}°` : null, L.rain && g.peak >= 0.2 ? `${String(g.peak).replace('.', ',')} mm` : null].filter(Boolean).join('\n');
+      return label && pt(g.coords, { label, feels: g.feels, peak: g.peak, probability: g.probability });
+    }).filter(Boolean)));
     set('hazard-points', fc(hz.map((h) => pt(h.coords, { id: h.id, status: h.status }))));
     set('hazard-streets', computeHazardStreets(map, hz, d.baked));
     set('gauges', fc(L.gauges ? (d.gauges?.stations || []).filter((s) => s.online && s.coords).map((s) => pt(s.coords, { id: s.id, name: s.name, h1: s.acc.h1 ?? 0, h24: s.acc.h24 ?? 0, at: s.lastReadingAt })) : []));
-    set('reports', fc(L.reports ? (d.reports || []).map((r) => pt([r.lon, r.lat], { id: r.id, water: r.water, rain: r.rain, createdAt: r.createdAt, expiresAt: r.expiresAt })) : []));
+    set('reports', fc(L.reports ? (d.reports || []).map((r) => pt([r.lon, r.lat], { id: r.id, water: r.water, rain: r.rain, still: r.still || 0, createdAt: r.createdAt, expiresAt: r.expiresAt })) : []));
     const best = d.route && (d.choice === 'alternative' ? d.route.alternative : d.route.primary);
     const other = d.route && (d.choice === 'alternative' ? d.route.primary : d.route.alternative);
     const line = (r) => (r ? fc([{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: r.coords } }]) : EMPTY);
@@ -168,7 +181,7 @@ export default function MapView({ region, theme, period, layers, hazards, rainGr
     map.setStyle(baseStyle(theme), { diff: false });
   }, [theme]);
 
-  useEffect(push, [hazards, rainField, gauges, reports, route, choice, from, to, me, layers]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(push, [hazards, rainField, heatField, gauges, reports, route, choice, from, to, me, layers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // enquadra a rota e põe as bolhas de tempo (estilo "11 min · Melhor")
   useEffect(() => {
@@ -220,17 +233,21 @@ export default function MapView({ region, theme, period, layers, hazards, rainGr
           + (hist ? `<span class="pp-meta">Histórico: ${esc(hist)}${src?.url ? `. <a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.source)}</a>` : ''}</span>` : '');
       },
       gauges: (p) => `<strong>Pluviômetro ${esc(p.name)}</strong><span>${esc(String(p.h1).replace('.', ','))} mm na última hora, ${esc(String(p.h24).replace('.', ','))} mm em 24 h</span><span class="pp-meta">CEMADEN, leitura ${esc(relTime(p.at))}. Posição aproximada.</span>`,
-      reports: (p) => `<strong>${esc(WATER_LABEL[p.water])}</strong><span>${esc(RAIN_LABEL[p.rain])}</span><span class="pp-meta">Relato ${esc(relTime(new Date(+p.createdAt).toISOString()))}, some ${esc(relTime(new Date(+p.expiresAt).toISOString()))}</span>`,
+      reports: (p) => `<strong>${esc(WATER_LABEL[p.water])}</strong><span>${esc(RAIN_LABEL[p.rain])}</span><span class="pp-meta">Relato ${esc(relTime(new Date(+p.createdAt).toISOString()))}, some ${esc(relTime(new Date(+p.expiresAt).toISOString()))}${p.still ? `. ${p.still === 1 ? '1 pessoa confirmou' : `${p.still} pessoas confirmaram`}` : ''}</span>`
+        + `<span class="pp-vote"><button type="button" data-vote="1" data-id="${esc(p.id)}">Ainda está</button><button type="button" data-vote="0" data-id="${esc(p.id)}">Já passou</button></span>`,
+      values: (p) => (p.feels === null || p.feels === undefined ? '' : `<strong>Sensação de até ${Math.round(p.feels)}°</strong>`)
+        + `<span>${p.peak >= 0.2 ? `Chuva de até ${esc(String(p.peak).replace('.', ','))} mm/h` : 'Sem chuva prevista'}${p.probability === null || p.probability === undefined ? '' : `, ${p.probability}% de chance`}</span><span class="pp-meta">Previsão do Open-Meteo para o período escolhido.</span>`,
     };
     // as ruas pintadas abrem o mesmo cartão do ponto
     html['hazard-risk'] = html['hazard-points'];
     html['hazard-flood-casing'] = html['hazard-points'];
     const offs = Object.entries(html).map(([layer, fn]) => {
       const click = (e) => {
-        if (pickMode) return;
+        if (pickMode || (layer === 'values' && map.queryRenderedFeatures(e.point, { layers: Object.keys(html).filter((l) => l !== 'values') }).length)) return;
         const f = e.features?.[0];
         const body = f && fn(f.properties);
         if (body) popup.setLngLat(f.geometry.type === 'Point' ? f.geometry.coordinates : e.lngLat).setHTML(body).addTo(map);
+        popup.getElement()?.querySelectorAll('[data-vote]').forEach((b) => b.addEventListener('click', () => { popup.remove(); vote.current?.(b.dataset.id, b.dataset.vote === '1'); }));
       };
       const enter = () => { if (!pickMode) map.getCanvas().style.cursor = 'pointer'; };
       const leave = () => { if (!pickMode) map.getCanvas().style.cursor = ''; };

@@ -14,14 +14,14 @@ export async function getForecast(region) {
   const lat = region.zones.map((z) => z.coords[1]).join(',');
   const lon = region.zones.map((z) => z.coords[0]).join(',');
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    `&hourly=precipitation,precipitation_probability,weather_code&current=precipitation,weather_code,temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
+    `&hourly=precipitation,precipitation_probability,weather_code,apparent_temperature&current=precipitation,weather_code,temperature_2m,apparent_temperature,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
     `&timezone=${encodeURIComponent(region.timezone)}&forecast_days=3&past_hours=1`;
   const raw = await fetchJson('Open-Meteo', url);
   const list = Array.isArray(raw) ? raw : [raw];
   if (list.length !== region.zones.length) throw new SourceError('Open-Meteo', 'número de zonas na resposta não confere');
   const zones = {};
   list.forEach((r, i) => {
-    validateHourly('Open-Meteo', r.hourly, ['precipitation', 'precipitation_probability', 'weather_code']);
+    validateHourly('Open-Meteo', r.hourly, ['precipitation', 'precipitation_probability', 'weather_code', 'apparent_temperature']);
     const z = region.zones[i];
     zones[z.id] = {
       utcOffsetSeconds: r.utc_offset_seconds,
@@ -30,6 +30,7 @@ export async function getForecast(region) {
         precipitation: num(r.current.precipitation),
         weatherCode: num(r.current.weather_code),
         temperature: num(r.current.temperature_2m),
+        feels: num(r.current.apparent_temperature),
         windKmh: num(r.current.wind_speed_10m),
         windDir: num(r.current.wind_direction_10m),
         gustKmh: num(r.current.wind_gusts_10m),
@@ -39,6 +40,7 @@ export async function getForecast(region) {
         precipitation: num(r.hourly.precipitation[k]),
         probability: num(r.hourly.precipitation_probability[k]),
         weatherCode: num(r.hourly.weather_code[k]),
+        feels: num(r.hourly.apparent_temperature[k]),
       })),
     };
   });
