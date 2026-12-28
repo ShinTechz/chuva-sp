@@ -7,7 +7,7 @@ import { gaugesFor } from './sources/cemaden.js';
 import { describe, labelRoutes, nameHighways, planRoute, tradeOff } from './sources/routing.js';
 import { cache, reports as reportStore } from './store.js';
 
-/** Compara as rotas entre dois pontos do estado, com a chuva e os alagamentos do caminho. Devolve `{ error }` se o serviço de rotas não responder. */
+/** Compara as rotas entre dois pontos do estado, com a chuva e os alagamentos do caminho. Devolve `{ failed }` se o serviço de rotas não responder. */
 export async function planTrip({ from, to, mode, period }) {
   const nowLocal = nowLocalIn(state.timezone);
   const live = period === 'agora';
@@ -42,7 +42,7 @@ export async function planTrip({ from, to, mode, period }) {
     const best = plan.outcome === 'desvio' ? plan.alternative : plan.primary;
     return { ...finish(plan), departures: live ? departures(best, ctx) : null };
   });
-  if (!r.data) return { error: r.error };
+  if (!r.data) return { failed: r.error };
   const { quiet, ...data } = r.data;
   return { ...data, hazards: [...hazards, ...quiet], period, computedAt: new Date(r.fetchedAt).toISOString() };
 }

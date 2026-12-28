@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { conditions, zones } from './conditions.js';
 import { config } from './config.js';
 import { haversine } from './lib/geo.js';
@@ -6,7 +6,7 @@ import { PERIODS } from './lib/periods.js';
 import { broadcast, clients } from './live.js';
 import { cityAt, cityList, defaultRegion, getRegion, publicRegion, stateBbox } from './regions/index.js';
 import { createRateLimiter, validateReport } from './reports.js';
-import { fail, json, parseCoords, readBody } from './respond.js';
+import { fail, json, networkOf, parseCoords, readBody } from './respond.js';
 import { geocode, reverse } from './sources/geocode.js';
 import { POI_Z, getPois } from './sources/poi.js';
 import { fromNow, getWeather } from './sources/weather.js';
@@ -16,10 +16,9 @@ import { planTrip } from './trip.js';
 const byDevice = createRateLimiter({ max: config.reports.maxPerDevice, windowMs: config.reports.windowMs, minIntervalMs: config.reports.minIntervalMs });
 const byIp = createRateLimiter({ max: config.reports.maxPerIp, windowMs: config.reports.windowMs });
 const votesByIp = createRateLimiter({ max: config.reports.maxVotesPerIp, windowMs: config.reports.windowMs });
-const salt = randomUUID();
-// o aparelho inventa o próprio id, então o voto conta por rede. Só o resumo com sal vai para o banco, nunca o IP.
+// o aparelho inventa o próprio id, então o voto conta por rede. Só o resumo com chave vai para o banco, nunca o IP.
 // shortcut: atrás de um proxy todos parecem a mesma rede; ao publicar, ler o IP que o proxy informar
-const voterOf = (ip) => createHash('sha256').update(salt + ip).digest('hex').slice(0, 16);
+const voterOf = (ip) => createHmac('sha256', db.secret()).update(ip).digest('hex').slice(0, 16);
 
 /** Aplica o limite; devolve false se já respondeu 429. */
 const allow = (res, message, pairs) => {
@@ -30,7 +29,7 @@ const allow = (res, message, pairs) => {
   for (const [lim, key] of pairs) lim.hit(key);
   return true;
 };
-const clientIp = (req) => req.socket.remoteAddress || 'desconhecido';
+const clientIp = (req) => networkOf(req.socket.remoteAddress || 'desconhecido');
 const deviceOf = (req) => { const d = String(req.headers['x-device-id'] || '').slice(0, 64); return /^[\w-]{8,64}$/.test(d) ? d : null; };
 /** Período da consulta ("agora" se não vier), ou null se não existe. */
 const periodOf = (q) => { const id = q.get('period') || 'agora'; return Object.hasOwn(PERIODS, id) ? id : null; };
@@ -103,8 +102,8 @@ const ROUTES = {
     if (!cityAt(from) || !cityAt(to)) return fail(res, 400, 'Origem e destino precisam ficar no estado de São Paulo.');
     const apart = Math.round(haversine(from, to) / 1000);
     if (mode === 'pedestrian' && apart > 50) return fail(res, 400, `São ${apart} km em linha reta, longe demais para ir a pé.`);
-    const { error, ...trip } = await planTrip({ from, to, mode, period });
-    return error ? fail(res, 502, 'O serviço de rotas não respondeu. Tente de novo em instantes.', { detail: error }) : json(res, 200, trip);
+    const trip = await planTrip({ from, to, mode, period });
+    return trip.failed ? fail(res, 502, 'O serviço de rotas não respondeu. Tente de novo em instantes.', { detail: trip.failed }) : json(res, 200, trip);
   },
 
   'POST /api/reports': async ({ req, res }) => {

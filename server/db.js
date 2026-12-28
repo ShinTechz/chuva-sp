@@ -1,4 +1,5 @@
 // Banco do app: um arquivo SQLite (node:sqlite, já vem no Node). Guarda relatos, o que foi previsto e o que choveu.
+import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -14,6 +15,7 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS readings_region_at ON readings (region, at);
   -- previsão: \`hour\` é o fim da hora prevista; vale a última versão salva antes de a hora começar
   CREATE TABLE IF NOT EXISTS forecasts (region TEXT NOT NULL, hour INTEGER NOT NULL, mm REAL NOT NULL, prob INTEGER, saved_at INTEGER NOT NULL, PRIMARY KEY (region, hour));
+  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `;
 
 export function openDb(file = ':memory:') {
@@ -33,7 +35,11 @@ export function openDb(file = ':memory:') {
       GROUP BY f.hour ORDER BY f.hour DESC LIMIT 24`),
     totals: db.prepare('SELECT (SELECT COUNT(*) FROM forecasts) AS forecasts, (SELECT COUNT(*) FROM readings) AS readings, (SELECT COUNT(*) FROM reports) AS reports'),
   };
+  // chave sorteada uma vez e guardada: os votos salvos continuam valendo depois de reiniciar
+  db.prepare("INSERT OR IGNORE INTO meta VALUES ('secret', ?)").run(randomBytes(32).toString('hex'));
+  const { value: secret } = db.prepare("SELECT value FROM meta WHERE key = 'secret'").get();
   return {
+    secret: () => secret,
     saveReport(r, removed = false) {
       q.putReport.run(r.id, r.region, r.lat, r.lon, r.rain, r.water, r.createdAt, r.expiresAt, r.still, r.gone, r.device, JSON.stringify(r.voters || {}), removed ? 1 : 0);
     },

@@ -58,7 +58,7 @@ export function createReportStore({ db = null, ttlMs, now = () => Date.now() }) 
     /** relatos válidos da cidade, ou do estado todo sem cidade */
     list(regionId) { return items.filter((r) => (!regionId || r.region === regionId) && r.expiresAt > now()).map(pub); },
     /**
-     * "Ainda está assim" renova o prazo. "Já passou" tira do mapa se vier de quem criou ou com 2 votos de vantagem.
+     * "Ainda está assim" renova o prazo, uma vez por `voter`. "Já passou" tira do mapa se vier de quem criou ou com 2 votos de vantagem.
      * Um voto por `voter` (a rede, na API), vale o último. Devolve { report, removed }, ou null se o relato não existe mais.
      */
     vote(id, device, still, voter = device) {
@@ -66,7 +66,7 @@ export function createReportStore({ db = null, ttlMs, now = () => Date.now() }) 
       if (!r) return null;
       r.voters ||= {};
       const own = r.device === device;
-      if (still && !own && r.voters[voter] !== true) r.expiresAt = now() + ttlMs;
+      if (still && !own && r.voters[voter] === undefined) r.expiresAt = now() + ttlMs;
       r.voters[voter] = still;
       const all = Object.values(r.voters);
       r.still = all.filter(Boolean).length;
