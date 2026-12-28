@@ -104,3 +104,12 @@ test('envios ao mesmo tempo não furam o limite, e uma rede só não derruba rel
     assert.equal(v.body.report.gone, 1);
   }
 });
+
+test('GET /api/alarm valida a viagem, e só o app do celular pode chamar de outra origem', async () => {
+  assert.equal((await call(`/api/alarm?from=${SANTOS}&to=${RIO}`)).status, 400);
+  assert.equal((await call(`/api/alarm?from=${SANTOS}&to=${SANTOS}&in=999`)).status, 400);
+  const from = async (origin, method = 'GET') => { const r = await fetch(`${BASE}/api/health`, { method, headers: { origin } }); return [r.status, r.headers.get('access-control-allow-origin')]; };
+  assert.deepEqual(await from('http://localhost'), [200, 'http://localhost']);
+  assert.deepEqual(await from('http://localhost', 'OPTIONS'), [204, 'http://localhost']);
+  assert.deepEqual(await from('https://outro.site'), [200, null]);
+});

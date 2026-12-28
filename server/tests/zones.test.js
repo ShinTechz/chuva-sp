@@ -102,3 +102,9 @@ test('zona do mapa: nível da previsão no ponto, nada fora da área coberta', (
   assert.equal(zoneLevel(sampleField(pts, [-46.6, -23.5]).heat), 2);
   assert.equal(sampleField(pts, [-40, -23.5]), null);
 });
+
+test('motivo cita a chance que fez a regra valer, mesmo que ela seja da outra rota', async () => {
+  const { reasonOf } = await import('../lib/zones.js');
+  const r = (maxProb, places, durationS) => ({ exposure: { known: true, maxMm: 0, maxProb }, places, durationS, hazards: [] });
+  assert.match(reasonOf([r(53, 1, 660), r(62, 4, 600)], new Map(), true), /^Chance de chuva de 62%/);
+});

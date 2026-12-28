@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './map/MapView.jsx';
+import AlarmDialog from './components/AlarmDialog.jsx';
+import AlarmRinging from './components/AlarmRinging.jsx';
 import CityDialog from './components/CityDialog.jsx';
 import HomePanel from './components/HomePanel.jsx';
 import Icon from './components/Icon.jsx';
@@ -11,6 +13,7 @@ import ReportDialog from './components/ReportDialog.jsx';
 import RoutePanel from './components/RoutePanel.jsx';
 import { RouteHeader } from './components/RouteView.jsx';
 import SearchPanel from './components/SearchPanel.jsx';
+import ServerField from './components/ServerField.jsx';
 import SettingsDrawer from './components/SettingsDrawer.jsx';
 import Sheet from './components/Sheet.jsx';
 import TopBar from './components/TopBar.jsx';
@@ -20,6 +23,8 @@ import { nearestZone } from './lib/geo.js';
 import { savedHere } from './lib/locate.js';
 import { usePeriod } from './lib/period.js';
 import { usePlaces, usePrefs, useTheme } from './lib/places.js';
+import { native } from './lib/server.js';
+import { useAlarm } from './lib/useAlarm.js';
 import { useConditions, useStateZones } from './lib/useConditions.js';
 import { nameAt, regionAt, useLocation } from './lib/useLocation.js';
 import { useMeasurements } from './lib/useMeasurements.js';
@@ -66,7 +71,7 @@ export default function App() {
   const [travel, setTravel] = useState('auto');
   const [pick, setPick] = useState(null); // 'from' | 'to' | 'report' | 'here' | 'home' | 'work' | 'new'
   const [reportPoint, setReportPoint] = useState(null);
-  const [open, setOpen] = useState(null); // janela aberta: 'menu' | 'city' | 'report'
+  const [open, setOpen] = useState(null); // janela aberta: 'menu' | 'city' | 'report' | 'alarm'
   const [toast, setToast] = useState('');
   const [focus, setFocus] = useState(null);
   const [mapErr, setMapErr] = useState('');
@@ -88,6 +93,7 @@ export default function App() {
   const hazardKey = (cond?.hazards || []).map((h) => h.id + h.status).join('|');
   const trip = useRoute({ active: mode === 'route', from, to, travel, period, hazardKey, compare: prefs.compare });
   const { route, choice, setChoice } = trip;
+  const alarm = useAlarm();
   const soon = useRef(null);
   const measurements = useMeasurements(regionId, {
     at, line: route?.routes[choice]?.coords,
@@ -247,7 +253,7 @@ export default function App() {
         <Icon name="rain" size={56} />
         <h1>Não deu para abrir o app</h1>
         <p>{metaErr}</p>
-        <p className="fine">Na pasta do projeto, rode <code>npm run dev</code>.</p>
+        {native ? <ServerField /> : <p className="fine">Na pasta do projeto, rode <code>npm run dev</code>.</p>}
         <button type="button" className="btn btn--primary" onClick={() => { setMetaErr(''); loadMeta(); }}>Tentar de novo</button>
       </main>
     );
@@ -314,9 +320,11 @@ export default function App() {
       </Sheet>
 
       <ReportDialog open={open === 'report'} point={reportPoint} onClose={() => setOpen(null)} onSubmit={sendReport} onRepick={() => { setOpen(null); setPick('report'); }} />
-      <SettingsDrawer open={open === 'menu'} onClose={() => setOpen(null)} onState={() => { setOpen(null); lookAt(STATE_VIEW); setSnap('peek'); }} theme={themeChoice} onTheme={setTheme} prefs={prefs} onPrefs={setPrefs} onClearRecent={clearRecent} places={places}
+      <SettingsDrawer open={open === 'menu'} onClose={() => setOpen((o) => (o === 'menu' ? null : o))} onAlarm={() => setOpen('alarm')} onState={() => { setOpen(null); lookAt(STATE_VIEW); setSnap('peek'); }} theme={themeChoice} onTheme={setTheme} prefs={prefs} onPrefs={setPrefs} onClearRecent={clearRecent} places={places}
         onRemove={(k) => (k === 'home' ? setHome(null) : k === 'work' ? setWork(null) : removeSaved(k))} onAdd={() => { setOpen(null); openSearch('new'); }} sources={cond?.sources} live={measurements.live} here={here} onMoveHere={() => { setOpen(null); openSearch('here'); }} onForgetHere={() => { forget(); say('Ponto apagado.'); }} />
       <CityDialog open={open === 'city'} cities={meta.cities} current={region.id} onPick={pickCity} onLocate={() => { setOpen(null); locateMe(); }} onClose={() => setOpen(null)} />
+      {open === 'alarm' && <AlarmDialog alarm={alarm} places={places} here={here} trip={{ from, to, mode: travel }} onClose={() => setOpen(null)} />}
+      {alarm.ringing && <AlarmRinging ring={alarm.ringing} onStop={alarm.stop} />}
       <div className="toast" role="status" aria-live="polite">{toast}</div>
     </div>
   );

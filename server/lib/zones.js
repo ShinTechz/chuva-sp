@@ -36,7 +36,7 @@ const nearest = (points, coords, maxM = Infinity) => {
   for (const p of points) { const d = haversine(coords, p.coords); if (d < bd) { bd = d; best = p; } }
   return best;
 };
-const addHours = (local, h) => new Date(Date.parse(`${local}:00Z`) + h * 3600_000).toISOString().slice(0, 16);
+export const addHours = (local, h) => new Date(Date.parse(`${local}:00Z`) + h * 3600_000).toISOString().slice(0, 16);
 const hourAt = (point, local) => point?.hours.find((x) => x.time === `${local.slice(0, 13)}:00`);
 
 /**
@@ -107,7 +107,7 @@ const regs = (n) => (n ? `${n} ${n === 1 ? 'registro' : 'registros'} de alagamen
 
 /** Uma frase: por que a primeira rota da lista é a recomendada. Compara só as rotas que a pessoa vê. */
 export function reasonOf(routes, hazardsById, wet) {
-  const best = routes[0], x = best.exposure;
+  const best = routes[0], x = (routes.find((r) => isWet(r.exposure)) || best).exposure; // a chuva que decidiu pode estar na rota que ficou para trás
   const fast = routes.reduce((a, b) => (b.durationS < a.durationS ? b : a));
   const min = (a, b) => Math.round(a.durationS / 60) - Math.round(b.durationS / 60);
   const more = min(best, fast) > 0 ? `, +${min(best, fast)} min` : ', no mesmo tempo';
@@ -115,7 +115,7 @@ export function reasonOf(routes, hazardsById, wet) {
   if (count(best, hazardsById, 'risco') < count(fast, hazardsById, 'risco')) return `Chuva forte em lugar que já alagou na rota mais rápida: escolhi a que desvia${more}.`;
   if (wet === null) return 'Previsão de chuva indisponível: escolhi pelo tempo.';
   if (!wet) return best.places < fast.places || (best !== fast && !min(best, fast)) ? 'Sem chance alta de chuva: entre as mais rápidas, escolhi a com menos registros de alagamento.' : 'Sem chance alta de chuva: escolhi pelo tempo.';
-  const cause = x?.maxMm >= RULE.wetMm ? `Chuva de até ${x.maxMm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mm/h no caminho, medida ou prevista` : `Chance de chuva de ${x?.maxProb}%`;
+  const cause = x?.fake ? 'Chuva de mentira no caminho' : x?.maxMm >= RULE.wetMm ? `Chuva de até ${x.maxMm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mm/h no caminho, medida ou prevista` : `Chance de chuva de ${x?.maxProb}%`;
   if (best.places < fast.places) return `${cause}: escolhi a rota ${best.places ? "com " + regs(best.places) : "sem registro de alagamento"} em vez de ${fast.places}${more}.`;
   const fewer = routes.filter((r) => r.places < best.places).sort((a, b) => a.places - b.places || a.durationS - b.durationS)[0];
   if (fewer) return (fewer.gapM || 0) > (best.gapM || 0) + 300 ? `${cause}. A outra rota tem menos registros, mas passa por cidade sem dados de alagamento.`

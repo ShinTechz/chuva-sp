@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { serverUrl } from './server.js';
 
 /**
  * WebSocket com reconexão exponencial. Entrega eventos ao callback e expõe o estado da conexão.
@@ -11,8 +12,7 @@ export function useLive(regionId, onMessage) {
   useEffect(() => {
     let ws, timer, attempt = 0, closed = false;
     const connect = () => {
-      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(`${proto}://${location.host}/ws?region=${regionId}`);
+      ws = new WebSocket(`${(serverUrl() || location.origin).replace(/^http/, 'ws')}/ws?region=${regionId}`);
       ws.onopen = () => { attempt = 0; setState('conectado'); };
       ws.onmessage = (e) => { try { cb.current(JSON.parse(e.data)); } catch { /* mensagem malformada: ignora */ } };
       ws.onclose = () => {

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import Sources from './Sources.jsx';
 import { ZoneKey } from './MapOverlays.jsx';
+import ServerField from './ServerField.jsx';
 import { LAYERS } from '../lib/layers.js';
+import { native } from '../lib/server.js';
 
 function Switch({ icon, label, on, onChange }) {
   return <button type="button" role="switch" aria-checked={on} className="switch" onClick={() => onChange(!on)}><Icon name={icon} size={22} /><span>{label}</span><i aria-hidden="true" /></button>;
@@ -16,7 +18,7 @@ function Choice({ label, value, options, onChange }) {
 }
 
 /** Configurações. Fontes e textos sobre o app ficam numa segunda página. <dialog> nativo = foco preso e Esc fecha. */
-export default function SettingsDrawer({ open, onClose, onState, theme, onTheme, prefs, onPrefs, places, onRemove, onAdd, onClearRecent, sources, live, here, onMoveHere, onForgetHere }) {
+export default function SettingsDrawer({ open, onClose, onAlarm, onState, theme, onTheme, prefs, onPrefs, places, onRemove, onAdd, onClearRecent, sources, live, here, onMoveHere, onForgetHere }) {
   const ref = useRef(null);
   const title = useRef(null);
   const [about, setAbout] = useState(false);
@@ -60,6 +62,13 @@ export default function SettingsDrawer({ open, onClose, onState, theme, onTheme,
           <Switch icon="swap" label="Comparar até 3 rotas" on={prefs.compare} onChange={(compare) => onPrefs({ compare })} />
           <p className="fine">Mostra os outros caminhos no mapa, com tempo, chuva e alagamento de cada um.</p>
         </section>
+
+        <section className="drawer__sec" aria-labelledby="d-alarme">
+          <h3 id="d-alarme" className="drawer__h">Despertador</h3>
+          <button type="button" className="btn btn--soft btn--block" onClick={onAlarm}><Icon name="clock" size={20} />{native ? 'Acordar mais cedo se chover' : 'Testar o despertador'}</button>
+        </section>
+
+        {native && <section className="drawer__sec"><ServerField /></section>}
 
         <section className="drawer__sec" aria-labelledby="d-aqui">
           <h3 id="d-aqui" className="drawer__h">Minha localização</h3>

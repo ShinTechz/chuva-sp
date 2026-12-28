@@ -186,7 +186,7 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
     const why = outcome === 'desvio' ? explain(alt, primary, byId, mode) : explain(primary, alt, byId, mode);
     const best = outcome === 'desvio' ? alt : primary;
     const routes = pickRoutes(best, [primary, ...others]);
-    return { primary, alternative: alt, routes, reason: reasonOf(routes.map((x) => x.r), byId, wet), outcome, note, compared: 1 + others.length, why, ...(tried?.error ? { error: tried.error } : {}) };
+    return { primary, alternative: alt, routes, reason: reasonOf(routes.map((x) => x.r), byId, wet), outcome, wet, note, compared: 1 + others.length, why, ...(tried?.error ? { error: tried.error } : {}) };
   };
   if (alternative) return done('desvio', alternative);
   if (!crossed.length) {

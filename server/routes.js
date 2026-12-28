@@ -10,6 +10,7 @@ import { fail, json, networkOf, parseCoords, readBody } from './respond.js';
 import { geocode, reverse } from './sources/geocode.js';
 import { POI_Z, getPois } from './sources/poi.js';
 import { fromNow, getWeather } from './sources/weather.js';
+import { wakeUp } from './lib/wake.js';
 import { cache, db, reports } from './store.js';
 import { planTrip } from './trip.js';
 
@@ -34,6 +35,18 @@ const deviceOf = (req) => { const d = String(req.headers['x-device-id'] || '').s
 /** Período da consulta ("agora" se não vier), ou null se não existe. */
 const periodOf = (q) => { const id = q.get('period') || 'agora'; return Object.hasOwn(PERIODS, id) ? id : null; };
 const badPeriod = (res) => fail(res, 400, `Período inválido. Use ${Object.keys(PERIODS).join(', ')}.`);
+
+/** Origem, destino e modo de uma rota; responde o erro e devolve null se algo não serve. */
+function endsOf(q, res) {
+  const from = parseCoords(q.get('from')), to = parseCoords(q.get('to'));
+  const mode = q.get('mode') === 'pedestrian' ? 'pedestrian' : 'auto';
+  if (!from || !to) return fail(res, 400, 'Origem e destino precisam ser coordenadas "lon,lat".');
+  if (!cityAt(from) || !cityAt(to)) return fail(res, 400, 'Origem e destino precisam ficar no estado de São Paulo.');
+  const apart = Math.round(haversine(from, to) / 1000);
+  if (mode === 'pedestrian' && apart > 50) return fail(res, 400, `São ${apart} km em linha reta, longe demais para ir a pé.`);
+  return { from, to, mode };
+}
+const NO_ROUTE = 'O serviço de rotas não respondeu. Tente de novo em instantes.';
 
 /** Uma função por rota. `q` são os parâmetros da URL e `region` a cidade pedida (ou a padrão). */
 const ROUTES = {
@@ -95,15 +108,23 @@ const ROUTES = {
   },
 
   'GET /api/route': async ({ res, q }) => {
-    const from = parseCoords(q.get('from')), to = parseCoords(q.get('to')), period = periodOf(q);
-    const mode = q.get('mode') === 'pedestrian' ? 'pedestrian' : 'auto';
-    if (!from || !to) return fail(res, 400, 'Origem e destino precisam ser coordenadas "lon,lat".');
+    const period = periodOf(q);
     if (!period) return badPeriod(res);
-    if (!cityAt(from) || !cityAt(to)) return fail(res, 400, 'Origem e destino precisam ficar no estado de São Paulo.');
-    const apart = Math.round(haversine(from, to) / 1000);
-    if (mode === 'pedestrian' && apart > 50) return fail(res, 400, `São ${apart} km em linha reta, longe demais para ir a pé.`);
-    const trip = await planTrip({ from, to, mode, period });
-    return trip.failed ? fail(res, 502, 'O serviço de rotas não respondeu. Tente de novo em instantes.', { detail: trip.failed }) : json(res, 200, trip);
+    const ends = endsOf(q, res);
+    if (!ends) return;
+    const trip = await planTrip({ ...ends, period });
+    return trip.failed ? fail(res, 502, NO_ROUTE, { detail: trip.failed }) : json(res, 200, trip);
+  },
+
+  // o celular chama de madrugada, minutos antes do horário mais cedo. `in` = daqui a quantos minutos a pessoa sai
+  'GET /api/alarm': async ({ res, q }) => {
+    const inMin = Number(q.get('in') || 0);
+    if (!Number.isInteger(inMin) || inMin < 0 || inMin > 180) return fail(res, 400, 'A saída precisa ser em até 180 minutos.');
+    const ends = endsOf(q, res);
+    if (!ends) return;
+    const test = q.has('test');
+    const trip = await planTrip({ ...ends, period: 'agora', inMin, fake: test });
+    return trip.failed ? fail(res, 502, NO_ROUTE, { detail: trip.failed }) : json(res, 200, wakeUp(trip, test));
   },
 
   'POST /api/reports': async ({ req, res }) => {

@@ -55,6 +55,22 @@ Outros comandos:
 
 Não precisa de chave de API nem `.env`. Todas as fontes são abertas.
 
+## Despertador no Android
+
+O app do celular é a mesma tela, dentro do Capacitor, mais um despertador em Java (`android/app/src/main/java/br/app/chuvasp`). Um site não consegue acordar um celular bloqueado; por isso o app existe.
+
+1. A pessoa escolhe a hora de acordar, a de sair, o trajeto e quantos minutos antes quer acordar se chover.
+2. Três minutos antes do horário mais cedo, o celular chama `GET /api/alarm`, que calcula a rota com a chuva da hora da saída.
+3. Com chuva ou alerta no caminho, toca mais cedo. Sem chuva, toca na hora normal. Se a API não responder em 3 tentativas, toca mais cedo por segurança.
+
+**Testar com alerta falso** sorteia de 1 a 59 minutos e segue esse mesmo caminho com uma chuva de mentira (`&test=1`). No navegador o teste também funciona, com a aba aberta.
+
+O PC precisa ficar ligado, sem suspender, e na mesma rede Wi-Fi do celular. Para montar o APK (Android SDK 37 e JDK 21, com `ANDROID_HOME` e `JAVA_HOME` definidos):
+
+```bash
+npm run android
+```
+
 ## Banco de dados
 
 SQLite (`node:sqlite`, já vem no Node), em `server/data/chuva.db`, criado na primeira execução. Esquema e consultas em `server/db.js`.

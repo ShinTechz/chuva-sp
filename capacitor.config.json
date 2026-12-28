@@ -1,0 +1,6 @@
+{
+  "appId": "br.app.chuvasp",
+  "appName": "Chuva SP",
+  "webDir": "dist",
+  "server": { "androidScheme": "http" }
+}

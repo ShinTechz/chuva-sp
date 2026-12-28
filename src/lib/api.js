@@ -1,3 +1,5 @@
+import { native, serverUrl } from './server.js';
+
 export class ApiError extends Error {
   constructor(message, status, extra = {}) { super(message); this.status = status; Object.assign(this, extra); }
 }
@@ -8,7 +10,7 @@ export async function api(path, { method = 'GET', body, headers = {}, timeoutMs 
   const t = setTimeout(() => ctrl.abort(new DOMException('timeout', 'TimeoutError')), timeoutMs);
   signal?.addEventListener('abort', () => ctrl.abort(signal.reason));
   try {
-    const res = await fetch(path, {
+    const res = await fetch(serverUrl() + path, {
       method,
       headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
@@ -22,7 +24,7 @@ export async function api(path, { method = 'GET', body, headers = {}, timeoutMs 
     if (e instanceof ApiError) throw e;
     if (signal?.aborted) throw signal.reason;
     if (e.name === 'TimeoutError' || ctrl.signal.aborted) throw new ApiError('O servidor demorou a responder.', 0);
-    throw new ApiError('Sem conexão com o servidor local. Ele está rodando?', 0);
+    throw new ApiError(native ? 'O PC com o Chuva SP não respondeu. Ele está ligado e na mesma rede Wi-Fi?' : 'Sem conexão com o servidor local. Ele está rodando?', 0);
   } finally {
     clearTimeout(t);
   }

@@ -31,3 +31,19 @@ test('serviço de rotas fora do ar é falha; desvio impossível ainda mostra a r
   assert.equal(trip.routes[0].durationS, 600);
   assert.equal(trip.hazards[0].status, 'alagado');
 });
+
+test('despertador: chuva de mentira muda a rota e acorda antes; sem previsão também acorda antes', async () => {
+  const { wakeUp } = await import('../lib/wake.js');
+  const a = [-46.36, -23.95], b = [-46.36, -23.97]; // longe do relato do teste de cima
+  only(() => ({ body: { trip: { ...direct.body.trip, legs: [{ shape: encode([a, b]), maneuvers: [] }] } } }));
+  const fake = wakeUp(await planTrip({ from: a, to: b, mode: 'auto', period: 'agora', inMin: 40, fake: true }), true);
+  assert.equal(fake.early, true);
+  assert.match(fake.title, /^Teste: chuva/);
+  assert.match(fake.text, /de mentira/);
+  assert.doesNotMatch(fake.text, /medida|prevista/);
+  const blind = wakeUp(await planTrip({ from: a, to: b, mode: 'auto', period: 'agora', inMin: 40 }));
+  assert.deepEqual([blind.early, blind.title], [true, 'Previsão fora do ar']);
+  const dry = { wet: false, reason: 'Sem chance alta de chuva: escolhi pelo tempo.', routes: [{ via: 'Avenida A', durationS: 1200, hazards: [] }] };
+  assert.equal(wakeUp(dry).early, false);
+  assert.equal(wakeUp({ ...dry, routes: [{ ...dry.routes[0], hazards: ['x'] }] }).early, true);
+});

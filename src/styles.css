@@ -505,6 +505,11 @@ button.route-bubble { font: inherit; cursor: pointer; }
 .opt:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .opt--alagado:has(input:checked), .opt--intransitavel:has(input:checked) { border-color: var(--flood); background: var(--flood-soft); color: var(--flood-ink); }
 
+.field { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.field label { font-weight: 600; }
+.field input, .field select { width: 100%; min-height: 48px; padding: 0 14px; border: 2px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); }
+.field__pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
 /* ---------- botões e textos ---------- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 22px;
