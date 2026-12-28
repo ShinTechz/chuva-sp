@@ -341,7 +341,7 @@ export default function MapView({ region, theme, layers, hazards, rainGrid, gaug
         return `<span class="pp-tag pp-tag--${h.status}">${h.status === 'normal' && h.poly ? 'Área de risco, sem chuva forte' : STATUS[h.status]}</span><strong>${esc(h.name)}</strong><span>${esc(h.detail)}, ${esc(h.neighborhood)}</span>`
           + (h.status === 'normal' ? '' : `<span>${esc(riskShort(h))}</span>`)
           + (h.line && !/^(Entre|Rua inteira)/.test(h.detail) ? '<span class="pp-meta">Trecho pintado aproximado: 150 m para cada lado.</span>' : '')
-          + (hist ? `<span class="pp-meta">Histórico: ${esc(hist)}${src?.url ? `. <a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.source)}</a>` : ''}</span>` : '');
+          + (hist ? `<span class="pp-meta">Histórico: ${esc(hist)}${/^https?:\/\//.test(src?.url) ? `. <a href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${esc(src.source)}</a>` : ''}</span>` : '');
       },
       gauges: (p) => `<strong>Pluviômetro ${esc(p.name)}</strong><span>${esc(String(p.h1).replace('.', ','))} mm na última hora${p.h24 >= 0 ? `, ${esc(String(p.h24).replace('.', ','))} mm em 24 h` : ''}</span><span class="pp-meta">${esc(p.owner)}, ${esc(updated(p.at))}.${p.approx ? ' Posição aproximada.' : ''}</span>`,
       reports: (p) => `<strong>${esc(WATER_LABEL[p.water])}</strong><span>${esc(RAIN_LABEL[p.rain])}</span><span class="pp-meta">Relato ${esc(relTime(new Date(+p.createdAt).toISOString()))}, some ${esc(relTime(new Date(+p.expiresAt).toISOString()))}${+p.still ? `. Confirmado por ${+p.still}` : ''}</span>`

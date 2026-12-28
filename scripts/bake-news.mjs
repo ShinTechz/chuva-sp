@@ -4,7 +4,7 @@ import { mkdirSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from 'node:path';
 import { cityAt, cityList, getRegion } from '../server/regions/index.js';
 import { haversine } from '../server/lib/geo.js';
-import { floodMentions, fold, streetKey, textOf } from './flood-news.mjs';
+import { floodMentions, fold, from, streetKey, textOf } from './flood-news.mjs';
 import { around, between, cut, sameStreet, streetsIn, tilesOf, TMP as tmp, UA } from './streets.mjs';
 
 const SITES = { 'santaportal.com.br': 'Santa Portal', 'vtvnews.com.br': 'VTV News', 'www.boqnews.com': 'Boqnews', 'www.guarulhosweb.com.br': 'GuarulhosWeb', 'www.guarulhoshoje.com.br': 'Guarulhos Hoje', 'visaooeste.com.br': 'Visão Oeste', 'www.girosa.com.br': 'Giro S/A', 'folhadoabc.com.br': 'Folha do ABC', 'www.cubatao.sp.gov.br': 'Prefeitura de Cubatão', 'osasco.sp.gov.br': 'Prefeitura de Osasco' };
@@ -23,9 +23,9 @@ await Promise.all(Object.keys(SITES).map(async (site) => {
     for (const term of ['alagamento', 'alagada']) for (let page = 1; page <= 10; page++) {
       let r = null;
       for (let n = 0; n < 3 && !(r?.ok || r?.status === 400); n++) r = await fetch(`https://${site}/wp-json/wp/v2/posts?search=${term}&after=2024-01-01T00:00:00&per_page=50&page=${page}&_fields=date,link,title,content`, { headers: UA, signal: AbortSignal.timeout(20_000) }).catch(() => null);
-      if (!r?.ok) { if (r?.status !== 400) console.warn(`${site}: página ${page} de "${term}" sem resposta`), whole = false; break; }
+      if (!r?.ok) { if (r?.status !== 400) { console.warn(`${site}: página ${page} de "${term}" sem resposta`); whole = false; } break; }
       const list = await r.json();
-      for (const p of list) found.set(p.link, p);
+      for (const p of list) if (from(site, p.link)) found.set(p.link, p);
       if (list.length < 50) break;
     }
     // jornal fora do ar hoje: vale a última cópia completa, para os lugares dele não sumirem do mapa
@@ -33,7 +33,7 @@ await Promise.all(Object.keys(SITES).map(async (site) => {
     if (whole || !older.length) { writeFileSync(file, JSON.stringify([...found.values()])); for (const x of older) rmSync(join(tmp, x)); } else file = join(tmp, older.at(-1));
   }
   const list = JSON.parse(readFileSync(file, 'utf8'));
-  for (const p of list) posts.set(p.link, { ...p, site });
+  for (const p of list) if (from(site, p.link)) posts.set(p.link, { ...p, site });
   console.log(SITES[site], list.length);
 }));
 

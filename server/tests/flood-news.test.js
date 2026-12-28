@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { floodMentions, streetKey, textOf } from '../../scripts/flood-news.mjs';
+import { floodMentions, from, streetKey, textOf } from '../../scripts/flood-news.mjs';
 
 test('notícia: tira a via alagada e a referência, e ignora desvio, obra e imóvel', () => {
   const got = floodMentions(textOf(`<p>Há pontos de alagamento nos seguintes locais:</p><p>&ndash; Av. Augusto Severo pr&oacute;ximo &agrave; Rua Indaiatuba</p><p>* Rota alternativa: Rua Gaspar Ricardo</p>
@@ -12,4 +12,9 @@ test('notícia: tira a via alagada e a referência, e ignora desvio, obra e imó
 test('nome de rua sem tipo, título e acento', () => {
   assert.deepEqual(streetKey('Av. Cap. Luiz Antônio Pimenta'), streetKey('Avenida Capitão Luiz Antonio Pimenta'));
   assert.deepEqual(streetKey('Rua XV de Novembro'), streetKey('Rua Quinze de Novembro'));
+});
+
+test('só aceita link https do próprio jornal', () => {
+  assert.equal(from('www.boqnews.com', 'https://boqnews.com/x'), true);
+  for (const bad of ['javascript:alert(1)', 'http://boqnews.com/x', 'https://outro.com/x', 'https://boqnews.com.outro.com/x', null]) assert.equal(from('www.boqnews.com', bad), false);
 });

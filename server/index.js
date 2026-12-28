@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname, normalize } from 'node:path';
@@ -28,11 +29,16 @@ const DIST = join(here, '..', 'dist');
 const serveDist = process.argv.includes('--serve-dist');
 
 // só previsão vai para o disco: nunca buscas de endereço nem rotas
-const cache = createCache(undefined, { file: join(here, 'data', 'cache.json'), keep: (k) => /^(grid|forecast|tide|poi):/.test(k) });
-const db = openDb(join(here, 'data', 'chuva.db'));
+const cache = createCache(undefined, { file: join(config.dataDir, 'cache.json'), keep: (k) => /^(grid|forecast|tide|poi):/.test(k) });
+const db = openDb(join(config.dataDir, 'chuva.db'));
 const store = createReportStore({ db, ttlMs: config.reports.ttlMs });
 const byDevice = createRateLimiter({ max: config.reports.maxPerDevice, windowMs: config.reports.windowMs, minIntervalMs: config.reports.minIntervalMs });
 const byIp = createRateLimiter({ max: config.reports.maxPerIp, windowMs: config.reports.windowMs });
+const votesByIp = createRateLimiter({ max: config.reports.maxVotesPerIp, windowMs: config.reports.windowMs });
+const salt = randomUUID();
+// o aparelho inventa o próprio id, então o voto conta por rede. Só o resumo com sal vai para o banco, nunca o IP.
+// shortcut: atrás de um proxy todos parecem a mesma rede; ao publicar, ler o IP que o proxy informar
+const voterOf = (ip) => createHash('sha256').update(salt + ip).digest('hex').slice(0, 16);
 
 // ---------- dados ----------
 const meta = (name, url, r, extra = {}) => ({ name, url, fetchedAt: r.fetchedAt ? new Date(r.fetchedAt).toISOString() : null, stale: r.stale, error: r.error, ...extra });
@@ -159,7 +165,7 @@ const mark = (s) => `${s.lastReadingAt}|${s.acc.h1}|${s.acc.h24}|${s.online}`;
 
 /** Consulta as fontes e manda só as estações que mudaram. Roda apenas com alguém olhando. */
 async function pollLive() {
-  if (!clients.size) return;
+  if (!clients.size || config.offline) return;
   const [{ data }, levels] = await Promise.all([loadStateGauges(), loadRivers()]);
   if (!data) return;
   const next = new Map(data.filter((s) => s.coords).map((s) => [s.id, s]));
@@ -333,13 +339,14 @@ async function handle(req, res) {
     const device = String(req.headers['x-device-id'] || '').slice(0, 64);
     if (!/^[\w-]{8,64}$/.test(device)) return fail(res, 400, 'Identificador do dispositivo ausente.');
     const ip = clientIp(req);
-    for (const [lim, key] of [[byDevice, device], [byIp, ip]]) {
-      const ok = lim.check(key);
-      if (!ok.ok) return fail(res, 429, `Você já enviou relatos recentes. Tente de novo em ${Math.ceil(ok.retryAfterS / 60)} min.`, { retryAfterS: ok.retryAfterS }, );
-    }
     const clean = validateReport(await readBody(req), { name: 'estado de São Paulo', bbox: stateBbox });
     const cityId = cityAt([clean.lon, clean.lat]);
     if (!cityId) return fail(res, 400, 'O ponto está fora do estado de São Paulo.');
+    // daqui até o hit() não pode haver await: envios ao mesmo tempo passariam juntos pelo limite
+    for (const [lim, key] of [[byDevice, device], [byIp, ip]]) {
+      const ok = lim.check(key);
+      if (!ok.ok) return fail(res, 429, `Você já enviou relatos recentes. Tente de novo em ${Math.ceil(ok.retryAfterS / 60)} min.`, { retryAfterS: ok.retryAfterS });
+    }
     byDevice.hit(device);
     byIp.hit(ip);
     const report = store.add(clean, cityId, device);
@@ -351,7 +358,10 @@ async function handle(req, res) {
     if (!/^[\w-]{8,64}$/.test(device)) return fail(res, 400, 'Identificador do dispositivo ausente.');
     const body = await readBody(req);
     if (typeof body?.id !== 'string' || typeof body.still !== 'boolean') return fail(res, 400, 'Voto inválido.');
-    const v = store.vote(body.id, device, body.still);
+    const ip = clientIp(req), ok = votesByIp.check(ip);
+    if (!ok.ok) return fail(res, 429, `Muitos votos seguidos. Tente de novo em ${Math.ceil(ok.retryAfterS / 60)} min.`, { retryAfterS: ok.retryAfterS });
+    votesByIp.hit(ip);
+    const v = store.vote(body.id, device, body.still, voterOf(ip));
     if (!v) return fail(res, 404, 'Esse relato já saiu do mapa.');
     broadcast(v.report.region, v.removed ? { type: 'report:expired', ids: [v.report.id] } : { type: 'report:new', report: v.report });
     return json(res, 200, v);
@@ -422,8 +432,9 @@ const keepRecord = () => record().catch((e) => console.warn('[chuva] histórico:
 setInterval(keepRecord, config.recordEveryMs).unref();
 
 server.listen(config.port, () => {
-  keepRecord();
   console.log(`[chuva] API em http://localhost:${config.port}${serveDist ? '  (servindo dist/)' : ''}`);
+  if (config.offline) return;
+  keepRecord();
   keepNewsFresh(() => { for (const id of watched()) broadcast(id, { type: 'conditions:changed', at: new Date().toISOString() }); });
   loadSources(getRegion(defaultRegion)).then((s) => {
     for (const [k, v] of Object.entries(s)) console.log(`[chuva] ${defaultRegion}/${k}: ${v.error ? 'FALHOU ' + v.error : 'ok'}`);

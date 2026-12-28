@@ -1,6 +1,10 @@
+import { fileURLToPath } from 'node:url';
+
 // Configuração global do backend. Tudo que é específico de cidade fica em regions/.
 export const config = {
   port: Number(process.env.PORT || 8787),
+  dataDir: process.env.CHUVA_DATA || fileURLToPath(new URL('./data', import.meta.url)),
+  offline: process.env.CHUVA_OFFLINE === '1', // testes: sobe a API sem buscar nada fora sozinha
   userAgent: 'chuva-santos-mvp/0.1 (projeto de portfolio; uso local)',
   ttl: {
     forecast: 30 * 60_000, // Open-Meteo atualiza o modelo de hora em hora
@@ -20,6 +24,7 @@ export const config = {
     ttlMs: 3 * 60 * 60_000, // relato expira em 3 h
     maxPerDevice: 3, // por janela
     maxPerIp: 10,
+    maxVotesPerIp: 20,
     windowMs: 15 * 60_000,
     minIntervalMs: 60_000,
   },

@@ -35,3 +35,9 @@ const SKIP = new Set('avenida av rua r viaduto estrada rodovia praca alameda mar
 const NUMBER = { xv: 'quinze', 15: 'quinze', 7: 'sete', 9: 'nove', 13: 'treze' };
 /** Palavras que identificam a rua, sem tipo, título e acento. */
 export const streetKey = (s) => fold(s).split(/[^a-z0-9]+/).filter((w) => w && !SKIP.has(w)).map((w) => NUMBER[w] || w);
+
+/** O link é do próprio jornal e em https? Ele vira um link clicável no mapa, então não vale qualquer endereço que a resposta trouxer. */
+export const from = (site, link) => {
+  const u = URL.canParse(link) ? new URL(link) : null, bare = (h) => h.replace(/^www\./, '');
+  return u?.protocol === 'https:' && bare(u.hostname) === bare(site);
+};
