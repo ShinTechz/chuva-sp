@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import Sources from './Sources.jsx';
 import { ZoneKey } from './MapOverlays.jsx';
-import ServerField from './ServerField.jsx';
 import { LAYERS } from '../lib/layers.js';
 import { native } from '../lib/server.js';
 
@@ -64,11 +63,10 @@ export default function SettingsDrawer({ open, onClose, onAlarm, onState, theme,
         </section>
 
         <section className="drawer__sec" aria-labelledby="d-alarme">
-          <h3 id="d-alarme" className="drawer__h">Despertador</h3>
-          <button type="button" className="btn btn--soft btn--block" onClick={onAlarm}><Icon name="clock" size={20} />{native ? 'Acordar mais cedo se chover' : 'Testar o despertador'}</button>
+          <h3 id="d-alarme" className="drawer__h">Plano de viagem</h3>
+          <button type="button" className="btn btn--soft btn--block" onClick={onAlarm}><Icon name="clock" size={20} />{'Acordar mais cedo se chover'}</button>
+          {!native && <a className="btn btn--soft btn--block" href="/chuva-sp.apk" download>Baixar o app para Android</a>}
         </section>
-
-        {native && <section className="drawer__sec"><ServerField /></section>}
 
         <section className="drawer__sec" aria-labelledby="d-aqui">
           <h3 id="d-aqui" className="drawer__h">Minha localização</h3>
@@ -118,7 +116,7 @@ export default function SettingsDrawer({ open, onClose, onAlarm, onState, theme,
             <li><strong>Zona de calor</strong>: sensação térmica por temperatura e umidade, nas faixas do serviço de meteorologia dos EUA (27°, 32° e 41°).</li>
             <li><strong>Já alagou</strong>: lugar com registro do Serviço Geológico do Brasil, do Instituto Geológico, da Prefeitura de São Paulo ou de notícia, sempre com o link. O app não calcula se uma rua vai alagar.</li>
           </ul>
-          <p className="fine">Nem toda cidade tem registro oficial aberto de alagamento, e não há trânsito ao vivo aberto. Em emergência, ligue 199.</p>
+          <p className="fine">Nem toda cidade tem registro oficial aberto de alagamento, e não há trânsito nem posição de ônibus abertos. Horários de ônibus e metrô são os programados. Em emergência, ligue 199.</p>
         </section>
         </>}
       </div>

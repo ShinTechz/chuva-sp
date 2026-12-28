@@ -105,11 +105,27 @@ test('envios ao mesmo tempo não furam o limite, e uma rede só não derruba rel
   }
 });
 
+test('busca de endereço com a resposta que o aparelho pegou: ordena aqui e recusa lixo', async () => {
+  const f = (name, coordinates) => ({ type: 'Feature', geometry: { type: 'Point', coordinates }, properties: { osm_type: 'N', osm_id: name.length, osm_key: 'shop', osm_value: 'mall', name, city: 'Santos' } });
+  const post = (body) => call('/api/geocode?region=santos', { body });
+  const { status, body } = await post({ q: 'shopping', at: SANTOS, found: [{ features: [f('Shopping Longe', [-46.63, -23.55]), f('Shopping Perto', [-46.331, -23.961]), f('Shopping do Rio', [-43.2, -22.9]), { geometry: null }] }] });
+  assert.equal(status, 200);
+  assert.deepEqual(body.results.map((r) => r.title), ['Shopping Perto', 'Shopping Longe']);
+  assert.equal((await post({ q: 'shopping', found: 'x' })).status, 400);
+  assert.equal((await call('/api/reverse', { body: { found: [{ features: [{ properties: { type: 'street', name: 'Rua A', district: 'Gonzaga' } }] }] } })).body.place.title, 'Rua A');
+});
+
+test('GET /api/app diz a versão publicada do app Android', async () => {
+  const { status, body } = await call('/api/app');
+  assert.equal(status, 200);
+  assert.ok(body.release === null || (body.release.code > 1 && body.release.size > 1e6));
+});
+
 test('GET /api/alarm valida a viagem, e só o app do celular pode chamar de outra origem', async () => {
   assert.equal((await call(`/api/alarm?from=${SANTOS}&to=${RIO}`)).status, 400);
   assert.equal((await call(`/api/alarm?from=${SANTOS}&to=${SANTOS}&in=999`)).status, 400);
   const from = async (origin, method = 'GET') => { const r = await fetch(`${BASE}/api/health`, { method, headers: { origin } }); return [r.status, r.headers.get('access-control-allow-origin')]; };
-  assert.deepEqual(await from('http://localhost'), [200, 'http://localhost']);
-  assert.deepEqual(await from('http://localhost', 'OPTIONS'), [204, 'http://localhost']);
+  assert.deepEqual(await from('https://localhost'), [200, 'https://localhost']);
+  assert.deepEqual(await from('https://localhost', 'OPTIONS'), [204, 'https://localhost']);
   assert.deepEqual(await from('https://outro.site'), [200, null]);
 });

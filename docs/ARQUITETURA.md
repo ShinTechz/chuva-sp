@@ -28,7 +28,9 @@ sequenceDiagram
 ## Backend
 
 - **Um arquivo por assunto.** `routes.js` valida o pedido e responde; `conditions.js` e `trip.js` fazem a conta; `live.js` cuida do que roda sozinho; `store.js` guarda cache, banco e relatos. Só a busca de endereço, os comércios e o tempo no ponto saem da rota direto para a fonte, pelo cache.
-- **Despertador:** `lib/wake.js` decide se acorda antes; o celular só pergunta (`GET /api/alarm`) e obedece. Assim a regra fica num lugar só, com teste. A origem `http://localhost` (telas dentro do app) é a única liberada no CORS.
+- **Despertador:** `lib/wake.js` diz quantos minutos antes acordar; o celular só pergunta (`GET /api/alarm`) e obedece. Assim a regra fica num lugar só, com teste. A origem `https://localhost` (telas dentro do app) é a única liberada no CORS.
+- **Busca de endereço em dois caminhos:** o Photon recusa conexões do servidor publicado. Quando isso acontece, a API devolve os endereços da consulta (`direct`), o aparelho pergunta e o servidor só ordena.
+- **Navegação:** `src/lib/nav.js` é a conta pura (onde estou no traçado, próxima manobra, o que falar), com teste; `useNavigation.js` liga GPS, voz e recálculo.
 - **Sem framework HTTP.** `node:http` resolve as rotas da API (tabela `ROUTES`); a única dependência do servidor é `ws`.
 - **Banco SQLite** (`node:sqlite`, `server/db.js`): relatos, chuva medida e previsões, em `server/data/chuva.db`. A cada 5 min o servidor grava o histórico.
 - **Cache com stale-if-error** (`server/lib/cache.js`): se uma fonte cai, o app continua com o último dado bom e marca como desatualizado. Requisições simultâneas compartilham a mesma promessa.

@@ -2,15 +2,17 @@ import Icon from './Icon.jsx';
 import PeriodChips from './PeriodChips.jsx';
 import RainStrip from './RainStrip.jsx';
 import RouteSearching from './RouteSearching.jsx';
+import { minutes } from '../lib/format.js';
 import { RouteCards, TravelMode } from './RouteView.jsx';
 import { BestTime, RouteWhy } from './RouteWhy.jsx';
 
 /** Painel da rota: como e quando ir, as opções e a chuva no destino. `trip` vem de useRoute; sem `onSave` o destino já está salvo. */
-export default function RoutePanel({ city, zone, conditions, trip, from, travel, chips, header, locNote, onTravel, onFrom, onCompare, onSave }) {
+export default function RoutePanel({ city, zone, conditions, trip, from, travel, chips, header, locNote, onStart, onTravel, onFrom, onCompare, onSave }) {
   const { route, state, error, choice, setChoice, retry } = trip;
   return (
     <>
       {header}
+      {from && route && <button type="button" className="btn btn--primary btn--block" onClick={onStart}><Icon name="locate" size={22} />Iniciar percurso ({minutes(route.routes[choice].durationS)})</button>}
       <TravelMode mode={travel} onMode={onTravel} />
       <PeriodChips {...chips} title="Quando você vai sair?" leaving />
       {!from && locNote ? locNote : !from ? (

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 export const config = {
   port: Number(process.env.PORT || 8787),
   dataDir: process.env.CHUVA_DATA || fileURLToPath(new URL('./data', import.meta.url)),
+  trustProxy: process.env.TRUST_PROXY === '1', // na hospedagem: o IP de quem chama vem num cabeçalho do proxy
   offline: process.env.CHUVA_OFFLINE === '1', // testes: sobe a API sem buscar nada fora sozinha
   userAgent: 'chuva-santos-mvp/0.1 (projeto de portfolio; uso local)',
   ttl: {
@@ -28,6 +29,7 @@ export const config = {
     windowMs: 15 * 60_000,
     minIntervalMs: 60_000,
   },
+  transit: 'https://api.transitous.org/api/v5',
   routing: {
     valhalla: process.env.VALHALLA_URL || 'https://valhalla1.openstreetmap.de',
     maxExtraRatio: 0.5, // desvio aceitável: até +50% do tempo...

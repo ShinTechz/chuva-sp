@@ -1,9 +1,12 @@
+import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ValidationError } from './reports.js';
 
-const DIST = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const DIST = join(ROOT, 'dist');
+const APK = join(ROOT, 'release', 'chuva-sp.apk');
 
 export const json = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
@@ -36,6 +39,15 @@ export function networkOf(ip) {
   const [head, tail] = ip.split('%')[0].split('::').map((x) => (x ? x.split(':') : []));
   const full = tail ? [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail] : head;
   return `${full.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(':')}::/64`;
+}
+
+/** Versão do app Android publicada junto com o servidor (gravada por scripts/android.mjs), ou null. */
+export const appRelease = async () => { try { return { ...JSON.parse(await readFile(join(ROOT, 'release', 'app.json'), 'utf8')), size: (await stat(APK)).size }; } catch { return null; } };
+export async function serveApk(res) {
+  const size = await stat(APK).then((s) => s.size, () => 0);
+  if (!size) return fail(res, 404, 'O app Android ainda não foi publicado aqui.');
+  res.writeHead(200, { 'content-type': 'application/vnd.android.package-archive', 'content-length': size, 'content-disposition': 'attachment; filename="chuva-sp.apk"', 'cache-control': 'no-cache' });
+  createReadStream(APK).on('error', () => res.destroy()).pipe(res);
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.ico': 'image/x-icon' };

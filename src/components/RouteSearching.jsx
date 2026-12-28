@@ -8,10 +8,10 @@ export default function RouteSearching({ mode }) {
         <span className="seeking__line" />
         <span className="seeking__end" />
         <span className="seeking__end seeking__end--to" />
-        <span className="seeking__move"><Icon name={mode === 'pedestrian' ? 'walk' : 'car'} size={26} /></span>
+        <span className="seeking__move"><Icon name={{ pedestrian: 'walk', transit: 'bus' }[mode] || 'car'} size={26} /></span>
       </div>
       <strong>Procurando o melhor caminho</strong>
-      <span className="fine">Comparando as ruas com a chuva e os pontos de alagamento.</span>
+      <span className="fine">{mode === 'transit' ? 'Comparando horários, chuva e pontos de alagamento.' : 'Comparando as ruas com a chuva e os pontos de alagamento.'}</span>
     </div>
   );
 }

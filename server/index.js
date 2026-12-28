@@ -4,11 +4,11 @@ import { config } from './config.js';
 import { startLive } from './live.js';
 import { defaultRegion, getRegion } from './regions/index.js';
 import { ValidationError } from './reports.js';
-import { fail, serveStatic } from './respond.js';
+import { fail, serveApk, serveStatic } from './respond.js';
 import { handleApi } from './routes.js';
 
 const serveDist = process.argv.includes('--serve-dist');
-const APP = 'http://localhost'; // origem das telas dentro do app Android
+const APP = 'https://localhost'; // origem das telas dentro do app Android
 
 async function handle(req, res) {
   const url = URL.canParse(req.url, 'http://localhost') ? new URL(req.url, 'http://localhost') : null;
@@ -18,6 +18,7 @@ async function handle(req, res) {
     if (req.method === 'OPTIONS') return res.writeHead(204, { 'access-control-allow-headers': 'content-type, x-device-id' }).end();
   }
   if (url.pathname.startsWith('/api/')) return handleApi(req, res, url);
+  if (url.pathname === '/chuva-sp.apk' && req.method === 'GET') return serveApk(res);
   if (serveDist && req.method === 'GET') return serveStatic(req, res, url.pathname);
   return fail(res, 404, 'Em desenvolvimento, abra o front em http://localhost:5174');
 }

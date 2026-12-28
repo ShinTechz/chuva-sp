@@ -55,21 +55,32 @@ Outros comandos:
 
 Não precisa de chave de API nem `.env`. Todas as fontes são abertas.
 
-## Despertador no Android
+## App Android
 
-O app do celular é a mesma tela, dentro do Capacitor, mais um despertador em Java (`android/app/src/main/java/br/app/chuvasp`). Um site não consegue acordar um celular bloqueado; por isso o app existe.
+A mesma tela, dentro do Capacitor, mais o que um site não consegue fazer, em Java (`android/app/src/main/java/br/app/chuvasp`): acordar o celular bloqueado, falar as manobras, manter a tela acesa e instalar a versão nova. O app fala com o servidor publicado (`https://chuva-santos.onrender.com`), não com o PC.
 
-1. A pessoa escolhe a hora de acordar, a de sair, o trajeto e quantos minutos antes quer acordar se chover.
-2. Três minutos antes do horário mais cedo, o celular chama `GET /api/alarm`, que calcula a rota com a chuva da hora da saída.
-3. Com chuva ou alerta no caminho, toca mais cedo. Sem chuva, toca na hora normal. Se a API não responder em 3 tentativas, toca mais cedo por segurança.
+**Plano de viagem (despertador)**
 
-**Testar com alerta falso** sorteia de 1 a 59 minutos e segue esse mesmo caminho com uma chuva de mentira (`&test=1`). No navegador o teste também funciona, com a aba aberta.
+1. A pessoa escolhe partida, destino, hora de acordar e transporte.
+2. Desde 65 minutos antes, a cada 15, o celular chama `GET /api/alarm`, que calcula a rota com a chuva das 2 horas seguintes ao despertador.
+3. Se a melhor rota com chuva demora N minutos a mais que a mais rápida, ele toca N minutos antes (até 60). Sem resposta do servidor, usa a diferença calculada ao marcar.
 
-O PC precisa ficar ligado, sem suspender, e na mesma rede Wi-Fi do celular. Para montar o APK (Android SDK 37 e JDK 21, com `ANDROID_HOME` e `JAVA_HOME` definidos):
+**Testar** toca em 2 minutos e finge chuva no caminho (`&test=1`). No navegador o teste também funciona, com a aba aberta.
+
+**Montar o APK** (Android SDK 37 e JDK 21, com `ANDROID_HOME` e `JAVA_HOME` definidos):
 
 ```bash
-npm run android
+npm run android                             # só monta
+npm run android -- --nova "O que mudou"     # versão nova: os celulares pedem para atualizar
 ```
+
+O APK sai em `release/`, e o servidor o publica em `/chuva-sp.apk`. Ao abrir, o app compara a versão com `release/app.json`. A atualização só instala se for assinada com a mesma chave (`~/.android/debug.keystore` do PC que montou): guarde uma cópia dela.
+
+Para testar com o servidor do PC: `VITE_SERVER=http://localhost:8787 npm run android` e `adb reverse tcp:8787 tcp:8787`.
+
+## Publicar
+
+`render.yaml` descreve o serviço no Render: cada envio para a branch `main` do GitHub publica sozinho. No plano gratuito o servidor dorme após 15 minutos sem uso (acordar leva até 1 minuto) e o disco é apagado a cada reinício: relatos e histórico de chuva se perdem.
 
 ## Banco de dados
 
@@ -166,17 +177,18 @@ chuva-santos/
 - **Rota longa** considera também os pontos das cidades no meio do caminho, com a previsão da malha do estado (um ponto a cada ~30 km, mais grossa que a da cidade).
 - **"Alagado agora"** vem só de relatos de usuários. Pluviômetro a até 3 km com chuva forte (10 mm em 1 h) põe o ponto em alerta, mas não marca a rua como alagada.
 - **O app não calcula se uma rua vai alagar.** Alerta = lugar com registro de alagamento e chuva forte (10 mm em 1 h, classificação da OMM) medida ou prevista.
-- **Sem ônibus, metrô e trem**: a versão anterior usava velocidade, espera e preço digitados à mão. Volta quando houver horário de fonte aberta.
+- **Ônibus e metrô pelo horário programado** (Transitous): sem atraso, posição ao vivo nem preço. Onde a fonte não tem linha, o app diz que não achou.
+- **Navegação só com o app aberto na tela**: em segundo plano o GPS da página para.
 - **Leitura de estação com relógio adiantado fica de fora**, porque não dá para dizer a idade dela.
 - **Busca depende do OpenStreetMap**: comércios que só existem no Google não aparecem, e o número da porta só é exato quando o OSM tem o endereço.
 - **Posição dos pluviômetros**: exata nas estações que o SP Águas publica; no resto do CEMADEN é aproximada pelo nome, e o mapa avisa. Estação sem posição não aparece.
 - **Maré é de modelo** (Open-Meteo Marine, grade de ~5 km), não a tábua oficial da Marinha. Serve para dizer quando a maré está alta, não o valor exato no cais.
 - **A previsão erra pancadas de verão**: na conferência com 196 pluviômetros ela não acertou nenhuma das 32 estações com 5 mm ou mais em 24 h (um dia só de amostra).
 - **Serviços públicos gratuitos** (Open-Meteo, Valhalla, Photon, OpenFreeMap) têm limite de uso; a previsão fica em `server/data/cache.json` para reiniciar sem gastar o limite. Para produção seria preciso hospedar os próprios ou contratar.
-- **Limite por dispositivo** usa um ID no `localStorage` + a rede (IP). O voto vale um por rede, então vizinhos no mesmo Wi-Fi contam como um. Barra spam casual, não um ataque, e atrás de um proxy é preciso ler o IP que ele informar.
+- **Limite por dispositivo** usa um ID no `localStorage` + a rede (IP). O voto vale um por rede, então vizinhos no mesmo Wi-Fi contam como um. Barra spam casual, não um ataque, e atrás do proxy do Render o IP vem do cabeçalho dele (`TRUST_PROXY=1`).
 - **Chuva pintada no mapa é só previsão**, interpolada. A medida aparece nos pluviômetros (camada própria) e no painel.
 - **Sem trânsito ao vivo**: não há fonte aberta de trânsito. A rota diz "se alagar, o trânsito para" com base nos pontos que cruza.
-- **Aviso no celular antes de sair** (Casa e Trabalho) ainda não existe: precisa do app hospedado em https.
+- **Aviso no celular antes de sair** (Casa e Trabalho) ainda não existe.
 
 ## Documentação
 

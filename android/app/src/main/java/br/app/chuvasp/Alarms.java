@@ -6,12 +6,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 
-/** O despertador marcado: o que fica gravado no aparelho e os dois horários entregues ao Android (conferir e tocar). */
+/** O plano marcado: o que fica gravado no aparelho e os horários entregues ao Android (conferir e tocar). */
 final class Alarms {
 
     static final String CHECK = "check", RING = "ring", STOP = "stop";
+    private static final long MIN = 60_000;
+    /** O servidor adianta no máximo 60 minutos (server/lib/wake.js); 5 a mais para ele acordar e responder. */
+    private static final long FIRST_CHECK_MS = 65 * MIN, EVERY_MS = 15 * MIN, LAST_CHECK_MS = 3 * MIN;
     /** Celular desligado na hora: passado este tempo, tocar só assusta. */
-    private static final long TOO_LATE_MS = 30 * 60_000;
+    private static final long TOO_LATE_MS = 30 * MIN;
+    private static final String[] KEYS = { "wakeAt", "checkAt", "ringAt", "url", "place", "test", "minutes", "title", "text" };
 
     private Alarms() {}
 
@@ -24,10 +28,13 @@ final class Alarms {
         return prefs(c).contains("ringAt");
     }
 
-    static void set(Context c, long wakeAt, long earlyAt, long checkAt, String url, String place, boolean test) {
+    /** `minutes`: quanto a rota demora a mais se chover, calculado ao marcar. Vale se o servidor não responder de madrugada. */
+    static void set(Context c, long wakeAt, int minutes, String url, String place, boolean test) {
         clear(c);
-        prefs(c).edit().putLong("wakeAt", wakeAt).putLong("earlyAt", earlyAt).putLong("checkAt", checkAt).putLong("ringAt", wakeAt)
-            .putString("url", url).putString("place", place).putBoolean("test", test)
+        long now = System.currentTimeMillis();
+        prefs(c).edit().putLong("wakeAt", wakeAt).putInt("minutes", minutes)
+            .putLong("ringAt", test ? wakeAt - minutes * MIN : wakeAt).putLong("checkAt", test ? now : Math.max(now, wakeAt - FIRST_CHECK_MS))
+            .putString("url", url).putString("place", place).putBoolean("test", test).remove("missedAt")
             .putString("title", "Hora de acordar").putString("text", "A chuva no caminho não foi conferida.").apply();
         restore(c);
     }
@@ -36,20 +43,30 @@ final class Alarms {
     static void restore(Context c) {
         if (!isSet(c)) return;
         SharedPreferences p = prefs(c);
-        if (System.currentTimeMillis() > p.getLong("ringAt", 0) + TOO_LATE_MS) {
-            clear(c);
+        long ringAt = p.getLong("ringAt", 0);
+        if (System.currentTimeMillis() > ringAt + TOO_LATE_MS) {
+            missed(c);
             return;
         }
-        schedule(c, RING, p.getLong("ringAt", 0));
+        schedule(c, RING, ringAt);
         if (p.contains("checkAt")) schedule(c, CHECK, p.getLong("checkAt", 0));
     }
 
-    /** Muda a hora de tocar e o que a tela vai dizer. */
-    static void decide(Context c, boolean early, String title, String text) {
+    /** Uma conferência começou ou terminou: novo horário de tocar, o que a tela vai dizer e quando conferir de novo. */
+    static void decide(Context c, int minutes, String title, String text, boolean again) {
         SharedPreferences p = prefs(c);
-        long at = p.getLong(early ? "earlyAt" : "wakeAt", 0);
-        p.edit().putLong("ringAt", at).putString("title", title).putString("text", text).remove("checkAt").apply();
-        schedule(c, RING, at);
+        boolean test = p.getBoolean("test", false);
+        long now = System.currentTimeMillis();
+        // no teste a hora já está marcada: a consulta só muda o texto
+        long ringAt = test ? p.getLong("ringAt", 0) : p.getLong("wakeAt", 0) - minutes * MIN;
+        long next = Math.min(now + EVERY_MS, ringAt - LAST_CHECK_MS);
+        SharedPreferences.Editor e = p.edit().putLong("ringAt", ringAt).putInt("minutes", minutes).putString("title", title).putString("text", text);
+        boolean more = again && !test && next > now + MIN;
+        if (more) e.putLong("checkAt", next);
+        else e.remove("checkAt");
+        e.apply();
+        schedule(c, RING, ringAt);
+        if (more) schedule(c, CHECK, next);
     }
 
     /** Começou a tocar: guarda o que aconteceu e libera para o próximo. */
@@ -60,12 +77,19 @@ final class Alarms {
         p.edit().putLong("lastAt", System.currentTimeMillis()).putString("lastTitle", title).putString("lastText", text).putString("lastPlace", place).apply();
     }
 
+    /** A hora passou e o serviço nunca rodou: o Android ou o fabricante segurou o app. Guarda para a tela explicar. */
+    static void missed(Context c) {
+        long at = prefs(c).getLong("ringAt", 0);
+        clear(c);
+        prefs(c).edit().putLong("missedAt", at).apply();
+    }
+
     static void clear(Context c) {
         AlarmManager m = c.getSystemService(AlarmManager.class);
         m.cancel(pending(c, CHECK));
         m.cancel(pending(c, RING));
         SharedPreferences.Editor e = prefs(c).edit();
-        for (String k : new String[] { "wakeAt", "earlyAt", "checkAt", "ringAt", "url", "place", "test", "title", "text" }) e.remove(k);
+        for (String k : KEYS) e.remove(k);
         e.apply();
     }
 

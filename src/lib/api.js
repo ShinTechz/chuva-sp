@@ -1,4 +1,4 @@
-import { native, serverUrl } from './server.js';
+import { serverUrl } from './server.js';
 
 export class ApiError extends Error {
   constructor(message, status, extra = {}) { super(message); this.status = status; Object.assign(this, extra); }
@@ -24,7 +24,7 @@ export async function api(path, { method = 'GET', body, headers = {}, timeoutMs 
     if (e instanceof ApiError) throw e;
     if (signal?.aborted) throw signal.reason;
     if (e.name === 'TimeoutError' || ctrl.signal.aborted) throw new ApiError('O servidor demorou a responder.', 0);
-    throw new ApiError(native ? 'O PC com o Chuva SP não respondeu. Ele está ligado e na mesma rede Wi-Fi?' : 'Sem conexão com o servidor local. Ele está rodando?', 0);
+    throw new ApiError(import.meta.env.DEV ? 'Sem conexão com o servidor local. Ele está rodando?' : 'Sem conexão com o servidor. Confira a internet e tente de novo.', 0);
   } finally {
     clearTimeout(t);
   }

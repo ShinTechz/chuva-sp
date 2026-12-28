@@ -10,7 +10,7 @@ import android.content.SharedPreferences;
 import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
-import android.media.ToneGenerator;
+import android.net.Uri;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -34,7 +34,7 @@ public class AlarmService extends Service {
     private final Handler main = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wake;
     private MediaPlayer player;
-    private ToneGenerator tone;
+    private int volumeBefore = -1;
     private Vibrator vibrator;
     private boolean checking, ringing;
 
@@ -73,14 +73,15 @@ public class AlarmService extends Service {
         }
         checking = true;
         String url = Alarms.prefs(this).getString("url", "");
-        // vale desde já: se o Android encerrar o app no meio da consulta, toca mais cedo em vez de não avisar
-        Alarms.decide(this, true, "Não deu para conferir a chuva", "O PC com o Chuva SP não respondeu. Por segurança, toquei no horário mais cedo.");
+        int planned = Alarms.prefs(this).getInt("minutes", 0);
+        // vale desde já: se o Android encerrar o app no meio da consulta, fica a última conta feita
+        Alarms.decide(this, planned, "Não deu para conferir a chuva", planned > 0 ? "O servidor não respondeu. Por segurança, toquei " + planned + " min antes, como se fosse chover." : "O servidor não respondeu.", true);
         new Thread(() -> {
             JSONObject r = null;
             for (int i = 0; i < TRIES && r == null; i++) {
                 try {
                     if (i > 0) Thread.sleep(RETRY_MS);
-                    r = get(url);
+                    r = get(url + "&in=" + Math.max(0, Math.min(180, (Alarms.prefs(this).getLong("wakeAt", 0) - System.currentTimeMillis()) / 60_000)));
                 } catch (Exception e) {
                     android.util.Log.w("Chuva", "conferência falhou", e);
                 }
@@ -90,7 +91,7 @@ public class AlarmService extends Service {
                 checking = false;
                 if (ringing) return;
                 // isSet: a pessoa pode ter desligado o despertador durante a consulta
-                if (answer != null && Alarms.isSet(this)) Alarms.decide(this, answer.optBoolean("early", true), answer.optString("title"), answer.optString("text"));
+                if (answer != null && Alarms.isSet(this)) Alarms.decide(this, answer.isNull("minutes") ? planned : answer.optInt("minutes"), answer.optString("title"), answer.optString("text"), true);
                 stopSelf();
             });
         }).start();
@@ -98,8 +99,8 @@ public class AlarmService extends Service {
 
     private static JSONObject get(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(10_000);
-        c.setReadTimeout(35_000);
+        c.setConnectTimeout(15_000);
+        c.setReadTimeout(75_000); // o servidor gratuito dorme e leva até 1 minuto para acordar
         try {
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
             try (InputStream in = c.getInputStream(); Scanner s = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
@@ -127,18 +128,29 @@ public class AlarmService extends Service {
         main.postDelayed(this::stopSelf, RING_MAX_MS);
     }
 
+    /** O toque do celular; se ele não abrir (apagado, sem permissão, aparelho ainda bloqueado), o som que vem no app. */
     private void play() {
+        AudioManager audio = getSystemService(AudioManager.class);
+        if (audio.getStreamVolume(AudioManager.STREAM_ALARM) == 0) {
+            volumeBefore = 0;
+            audio.setStreamVolume(AudioManager.STREAM_ALARM, audio.getStreamMaxVolume(AudioManager.STREAM_ALARM) / 2, 0);
+        }
+        if (!play(Settings.System.DEFAULT_ALARM_ALERT_URI)) play(Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.alarme));
+    }
+
+    private boolean play(Uri sound) {
+        if (player != null) player.release();
         player = new MediaPlayer();
         try {
             player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
-            player.setDataSource(this, Settings.System.DEFAULT_ALARM_ALERT_URI);
+            player.setDataSource(this, sound);
             player.setLooping(true);
             player.prepare();
             player.start();
+            return true;
         } catch (Exception e) {
-            // toque do aparelho apagado ou ainda bloqueado depois de reiniciar: usa um bipe do próprio Android
-            tone = new ToneGenerator(AudioManager.STREAM_ALARM, ToneGenerator.MAX_VOLUME);
-            tone.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD);
+            android.util.Log.w("Chuva", "toque não abriu: " + sound, e);
+            return false;
         }
     }
 
@@ -146,7 +158,7 @@ public class AlarmService extends Service {
     public void onDestroy() {
         main.removeCallbacksAndMessages(null);
         if (player != null) player.release();
-        if (tone != null) tone.release();
+        if (volumeBefore == 0) getSystemService(AudioManager.class).setStreamVolume(AudioManager.STREAM_ALARM, 0, 0);
         if (vibrator != null) vibrator.cancel();
         wake.release();
         AlarmActivity.close();

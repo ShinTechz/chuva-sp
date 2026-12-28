@@ -3,6 +3,7 @@ import { decodePolyline6, pointLineDistance, lineInPolygons, inPolygons, simplif
 import { routeCost, dangerOf, isWet, reasonOf, RULE, explain, rainOf } from '../lib/zones.js';
 import { cityAt, cityName, hasFloodData } from '../regions/index.js';
 import { config } from '../config.js';
+import { transitTrips } from './transit.js';
 
 /** Metros por rua ou rodovia, da maior para a menor. */
 function roadsOf(trip) {
@@ -29,8 +30,12 @@ export async function valhalla(body) {
   const trips = [r.trip, ...(r.alternates || []).map((a) => a.trip)].filter(Boolean);
   if (!trips.length) throw new SourceError('Valhalla', 'nenhuma rota encontrada');
   return trips.map((trip) => {
+    const steps = [];
+    let done = 0;
     const coords = trip.legs.flatMap((l, i) => {
       const c = decodePolyline6(l.shape);
+      steps.push(...l.maneuvers.map((m) => ({ at: done + m.begin_shape_index, type: m.type, distanceM: Math.round((m.length || 0) * 1000), text: m.instruction })));
+      done += c.length - 1;
       return i ? c.slice(1) : c;
     });
     return {
@@ -38,6 +43,7 @@ export async function valhalla(body) {
       durationS: Math.round(trip.summary.time),
       distanceM: Math.round(trip.summary.length * 1000),
       roads: roadsOf(trip),
+      steps,
     };
   });
 }
@@ -46,6 +52,14 @@ export async function valhalla(body) {
 export function hazardsOnRoute(coords, hazards) {
   return hazards.filter((h) => (h.poly ? lineInPolygons(coords, h.poly) : pointLineDistance(h.coords, coords) <= h.radiusM)).map((h) => h.id);
 }
+
+/** O mesmo, contando só a parte na rua (o metrô não alaga com ela). */
+const crossedBy = (r, hazards) => (r.streets ? [...new Set(r.streets.flatMap((c) => hazardsOnRoute(c, hazards)))] : hazardsOnRoute(r.coords, hazards));
+/** Anota na rota o que ela cruza e a chuva do caminho. */
+const measure = (r, { active, points, weigh }) => Object.assign(r, {
+  hazards: crossedBy(r, active), exposure: weigh(r), quiet: crossedBy(r, points.filter((p) => p.status === 'normal')).length,
+  places: crossedBy(r, points).length, gapM: gapsOf(r.coords).reduce((a, g) => a + g.distanceM, 0),
+});
 
 /** Cidades do caminho sem nenhum registro de alagamento, com os km em cada uma. */
 export function gapsOf(coords) {
@@ -65,7 +79,7 @@ export function gapsOf(coords) {
 export function describe(r, points) {
   const [w, s, e, n] = r.coords.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)], [180, 90, -180, -90]);
   const close = points.filter((p) => p.poly || (p.coords[0] > w - 0.01 && p.coords[0] < e + 0.01 && p.coords[1] > s - 0.01 && p.coords[1] < n + 0.01));
-  return { coords: r.coords, durationS: r.durationS, distanceM: r.distanceM, hazards: r.hazards, known: hazardsOnRoute(r.coords, close), gaps: gapsOf(r.coords), rain: rainOf(r.exposure) };
+  return { coords: r.coords, durationS: r.durationS, distanceM: r.distanceM, hazards: r.hazards, known: crossedBy(r, close), gaps: gapsOf(r.coords), rain: rainOf(r.exposure), steps: r.steps, ...(r.legs && { legs: r.legs, leaveAt: r.leaveAt, arriveAt: r.arriveAt }) };
 }
 
 /** Parte do caminho `a` que não passa por `b` (0 a 1). */
@@ -143,28 +157,21 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
   const byId = new Map(active.map((h) => [h.id, h]));
   // pontos na própria origem/destino não têm como ser evitados
   const atEnds = new Set(active.filter((h) => near(h, from) || near(h, to)).map((h) => h.id));
-  const measure = (r) => {
-    r.hazards = hazardsOnRoute(r.coords, active);
-    r.exposure = weigh(r);
-    r.quiet = hazardsOnRoute(r.coords, points.filter((p) => p.status === 'normal')).length;
-    r.places = hazardsOnRoute(r.coords, points).length;
-    r.gapM = gapsOf(r.coords).reduce((a, g) => a + g.distanceM, 0);
-    return r;
-  };
-  const [primary, ...others] = (await valhalla({ ...base, alternates: 2 })).map(measure);
+  const seen = (r) => measure(r, { active, points, weigh });
+  const [primary, ...others] = (await valhalla({ ...base, alternates: 2 })).map(seen);
   const wet = isWet(primary.exposure);
   const crossed = primary.hazards.filter((id) => !atEnds.has(id));
   let tried = null;
   if (crossed.length) {
     tried = await detour({ base, primary, crossed, active, atEnds });
     const r = tried.route;
-    if (r && !(r.durationS === primary.durationS && r.distanceM === primary.distanceM)) others.push(measure(r));
+    if (r && !(r.durationS === primary.durationS && r.distanceM === primary.distanceM)) others.push(seen(r));
   }
   if (wet && primary.places) {
     const ends = new Set(points.filter((h) => near(h, from) || near(h, to)).map((h) => h.id));
-    const seen = hazardsOnRoute(primary.coords, points).filter((id) => !ends.has(id));
-    const { route: r } = seen.length ? await detour({ base, primary, crossed: seen, active: points, atEnds: ends }) : {};
-    if (r && !(r.durationS === primary.durationS && r.distanceM === primary.distanceM)) others.push(measure(r));
+    const known = hazardsOnRoute(primary.coords, points).filter((id) => !ends.has(id));
+    const { route: r } = known.length ? await detour({ base, primary, crossed: known, active: points, atEnds: ends }) : {};
+    if (r && !(r.durationS === primary.durationS && r.distanceM === primary.distanceM)) others.push(seen(r));
   }
   const rank = () => { for (const r of [primary, ...others]) r.cost = routeCost(r, byId, wet); };
   rank();
@@ -173,7 +180,7 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
   if (compare) for (const extra of [{ costing_options: { [costing]: { shortest: true } } }, mid(0.5), mid(0.3)]) {
     if (pickRoutes(primary, [primary, ...others]).length >= 3) break;
     const r = (await valhalla({ ...base, ...extra }).catch(() => []))[0];
-    if (r && r.durationS <= Math.max(primary.durationS * 1.6, primary.durationS + 600)) { others.push(measure(r)); rank(); }
+    if (r && r.durationS <= Math.max(primary.durationS * 1.6, primary.durationS + 600)) { others.push(seen(r)); rank(); }
   }
   for (const r of others) r.extraS = r.durationS - primary.durationS;
   primary.fastest = others.every((r) => r.durationS >= primary.durationS);
@@ -197,6 +204,20 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
   const long = better.find(safer);
   if (long) return done('desvio-longo', long, `O desvio acrescenta ${Math.round(long.extraS / 60)} min, acima do razoável para este trajeto.`);
   return done('sem-desvio', null, tried?.note || 'Não há caminho que evite os pontos em alerta.');
+}
+
+/** Transporte público: não dá para pedir desvio, só escolher entre os trajetos que existem. Null se não há linha com horário aberto. */
+export async function planTransit({ from, to, start, hazards, weigh, points }) {
+  const byId = new Map(hazards.map((h) => [h.id, h]));
+  const all = (await transitTrips(from, to, start)).map((r) => measure(r, { active: hazards, points, weigh }));
+  if (!all.length) return null;
+  const fast = all.reduce((a, b) => (b.durationS < a.durationS ? b : a));
+  const wet = isWet(fast.exposure);
+  for (const r of all) r.cost = routeCost(r, byId, wet);
+  // mesma régua do carro: menos registro só vale até o desvio máximo
+  const best = all.filter((r) => dangerOf(r, byId) < dangerOf(fast, byId) || r.durationS - fast.durationS <= RULE.maxDetourS).reduce((a, b) => (b.cost < a.cost ? b : a));
+  const routes = pickRoutes(best, all);
+  return { primary: best, alternative: null, routes, reason: reasonOf(routes.map((x) => x.r), byId, wet), outcome: 'livre', wet, compared: all.length, why: explain(best, best === fast ? null : fast, byId, 'transit') };
 }
 
 /** Pede ao Valhalla um caminho que evite os pontos cruzados e os ativos próximos do trajeto (para não cair em outro). */

@@ -1,33 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MapView from './map/MapView.jsx';
-import AlarmDialog from './components/AlarmDialog.jsx';
 import AlarmRinging from './components/AlarmRinging.jsx';
 import CityDialog from './components/CityDialog.jsx';
 import HomePanel from './components/HomePanel.jsx';
 import Icon from './components/Icon.jsx';
 import LocateNote from './components/LocateNote.jsx';
 import { Legend } from './components/MapOverlays.jsx';
+import NavPanel from './components/NavPanel.jsx';
 import PickHint from './components/PickHint.jsx';
+import PlanDialog from './components/PlanDialog.jsx';
 import RainWarning from './components/RainWarning.jsx';
 import ReportDialog from './components/ReportDialog.jsx';
 import RoutePanel from './components/RoutePanel.jsx';
 import { RouteHeader } from './components/RouteView.jsx';
 import SearchPanel from './components/SearchPanel.jsx';
-import ServerField from './components/ServerField.jsx';
 import SettingsDrawer from './components/SettingsDrawer.jsx';
 import Sheet from './components/Sheet.jsx';
 import TopBar from './components/TopBar.jsx';
+import UpdateDialog from './components/UpdateDialog.jsx';
 import { api, deviceId } from './lib/api.js';
 import { cityNow } from './lib/cityNow.js';
 import { nearestZone } from './lib/geo.js';
+import { nameAt } from './lib/geocode.js';
 import { savedHere } from './lib/locate.js';
 import { usePeriod } from './lib/period.js';
 import { usePlaces, usePrefs, useTheme } from './lib/places.js';
-import { native } from './lib/server.js';
 import { useAlarm } from './lib/useAlarm.js';
 import { useConditions, useStateZones } from './lib/useConditions.js';
-import { nameAt, regionAt, useLocation } from './lib/useLocation.js';
+import { regionAt, useLocation } from './lib/useLocation.js';
 import { useMeasurements } from './lib/useMeasurements.js';
+import { useNavigation } from './lib/useNavigation.js';
 import { useNow } from './lib/useNow.js';
 import { useRoute } from './lib/useRoute.js';
 
@@ -37,7 +39,7 @@ const MINE = 'Minha localização';
 
 /** Cidades e períodos, mais a última cidade usada neste aparelho. */
 const fetchStart = async () => {
-  const meta = await api('/api/regions');
+  const meta = await api('/api/regions', { timeoutMs: 90_000 }); // o servidor gratuito dorme sem uso e leva até 1 minuto para acordar
   const saved = localStorage.getItem(CITY_KEY);
   return { meta, ...(await api(`/api/region?region=${meta.cities.some((c) => c.id === saved) ? saved : meta.default}`)) };
 };
@@ -71,7 +73,7 @@ export default function App() {
   const [travel, setTravel] = useState('auto');
   const [pick, setPick] = useState(null); // 'from' | 'to' | 'report' | 'here' | 'home' | 'work' | 'new'
   const [reportPoint, setReportPoint] = useState(null);
-  const [open, setOpen] = useState(null); // janela aberta: 'menu' | 'city' | 'report' | 'alarm'
+  const [open, setOpen] = useState(null); // janela aberta: 'menu' | 'city' | 'report' | 'plan'
   const [toast, setToast] = useState('');
   const [focus, setFocus] = useState(null);
   const [mapErr, setMapErr] = useState('');
@@ -94,9 +96,10 @@ export default function App() {
   const trip = useRoute({ active: mode === 'route', from, to, travel, period, hazardKey, compare: prefs.compare });
   const { route, choice, setChoice } = trip;
   const alarm = useAlarm();
+  const nav = useNavigation();
   const soon = useRef(null);
   const measurements = useMeasurements(regionId, {
-    at, line: route?.routes[choice]?.coords,
+    at, line: (nav.trip?.route || route?.routes[choice])?.coords,
     onEvent: (msg) => {
       if (msg.type === 'hello') setReports(msg.reports);
       if (msg.type === 'report:new') {
@@ -107,6 +110,9 @@ export default function App() {
       if (msg.type === 'conditions:changed') reload();
     },
   });
+  /** O mapa da navegação: só a rota seguida, e a pessoa onde o GPS diz. */
+  const navRoute = useMemo(() => nav.trip && { routes: [nav.trip.route], hazards: nav.trip.hazards }, [nav.trip]);
+  const navMe = useMemo(() => nav.now && { coords: nav.now.pos, accuracy: Math.round(nav.now.accuracy) }, [nav.now]);
   // na rota entram também os pontos da cidade de saída e os relatos do caminho
   const mapHazards = useMemo(() => [...new Map([...(route?.hazards || []), ...(cond?.hazards || [])].map((h) => [h.id, h])).values()], [cond, route]);
 
@@ -253,18 +259,18 @@ export default function App() {
         <Icon name="rain" size={56} />
         <h1>Não deu para abrir o app</h1>
         <p>{metaErr}</p>
-        {native ? <ServerField /> : <p className="fine">Na pasta do projeto, rode <code>npm run dev</code>.</p>}
+        {import.meta.env.DEV && <p className="fine">Na pasta do projeto, rode <code>npm run dev</code>.</p>}
         <button type="button" className="btn btn--primary" onClick={() => { setMetaErr(''); loadMeta(); }}>Tentar de novo</button>
       </main>
     );
   }
-  if (!meta || !region) return <main className="fatal" aria-busy="true"><Icon name="rain" size={56} /><p>Abrindo o mapa…</p></main>;
+  if (!meta || !region) return <main className="fatal" aria-busy="true"><Icon name="rain" size={56} /><p>Abrindo o mapa…</p><p className="fine late">O servidor estava dormindo. Pode levar até 1 minuto.</p></main>;
 
   const atCoords = at ? at.split(',').map(Number) : null;
   const summary = cityNow({ city: shown, cond, stations: measurements.stations, at: atCoords, now });
   const chips = { periods: meta.periods, value: period, onChange: setPeriod, nowHour };
   const locNote = loc && <LocateNote loc={loc} onRetry={locateMe} onType={() => openSearch('here')} onMap={() => { setPick('here'); setSnap('peek'); }} />;
-  const routeHeader = mode === 'route' && <RouteHeader from={from} to={to} onEdit={openSearch} onSwap={() => { setFrom(to); setTo(from); }} onBack={closeRoute} />;
+  const routeHeader = mode === 'route' && <RouteHeader from={from} to={to} canSwap={!!from && from.title !== MINE} onEdit={openSearch} onSwap={() => { setFrom(to); setTo(from); }} onBack={closeRoute} />;
   /** Mostra um ponto no mapa; `gauges` liga a camada dos pluviômetros. */
   const show = (view, gauges) => {
     if (gauges) setPrefs({ layers: { ...layers, gauges: true } });
@@ -278,20 +284,21 @@ export default function App() {
   };
 
   return (
-    <div className={`app app--${mode} snap--${snap}`}>
+    <div className={`app app--${mode} snap--${snap} ${nav.trip ? 'app--nav' : ''}`}>
       <h1 className="sr-only">Chuva em {shown.name}</h1>
-      <MapView region={shown} zones={zoneMap?.period === period ? zoneMap : null} onVote={vote} onGo={(p) => { if (prefs.recents) addRecent(p); startRoute(p); }} searching={trip.state === 'loading'} theme={theme} layers={layers} hazards={mapHazards} rainGrid={cond?.rainGrid} gauges={measurements.stations} reports={reports}
-        route={route} choice={choice} onChoice={setChoice} from={from} to={to} me={me} pickMode={pick} onPick={onPick} focus={focus} onError={setMapErr} padding={padding} />
+      <MapView region={shown} zones={zoneMap?.period === period ? zoneMap : null} onVote={vote} onGo={(p) => { if (prefs.recents) addRecent(p); startRoute(p); }} searching={trip.state === 'loading' && !nav.trip} nav={nav.trip ? { now: nav.now, follow: nav.follow, onLoose: nav.loose } : null} theme={theme} layers={layers} hazards={mapHazards} rainGrid={cond?.rainGrid} gauges={measurements.stations} reports={reports}
+        route={navRoute || route} choice={navRoute ? 0 : choice} onChoice={setChoice} from={navRoute ? null : from} to={to} me={navMe || me} pickMode={pick} onPick={onPick} focus={focus} onError={setMapErr} padding={padding} />
 
-      {!desktop && routeHeader && <div className="float-top">{routeHeader}</div>}
-      {(desktop || mode !== 'route') && (
+      {nav.trip && <NavPanel nav={nav} />}
+      {!desktop && !nav.trip && routeHeader && <div className="float-top">{routeHeader}</div>}
+      {!nav.trip && (desktop || mode !== 'route') && (
         <TopBar live={measurements.live} status={mode !== 'route'} title={!desktop && summary.answer?.title} parts={[desktop && summary.temp, conditions.state === 'loading' ? 'Carregando…' : summary.headline]} onMenu={() => setOpen('menu')} />
       )}
       <RainWarning list={measurements.warns} onClose={measurements.dismiss} onShow={(w) => { show({ coords: w.coords, zoom: 13.5 }, true); measurements.dismiss(); }} />
-      <div className="fab-stack">
+      {!nav.trip && <div className="fab-stack">
         <button type="button" className={`fab ${loc?.phase === 'searching' || loc?.phase === 'ask' ? 'is-busy' : ''}`} onClick={locateMe} aria-label="Mostrar minha localização"><Icon name="locate" /></button>
-      </div>
-      {desktop && <Legend zones={zoneMap} hazards={mapHazards} layers={layers} />}
+      </div>}
+      {desktop && !nav.trip && <Legend zones={zoneMap} hazards={mapHazards} layers={layers} />}
       <div className="actions">
         <button type="button" className={`report-fab ${pick === 'report' ? 'is-on' : ''}`} onClick={() => setPick(pick === 'report' ? null : 'report')} aria-pressed={pick === 'report'}>
           <Icon name="report" size={30} /><span>{pick === 'report' ? 'Cancelar' : 'Relatar'}</span>
@@ -300,13 +307,13 @@ export default function App() {
       {pick && <PickHint pick={pick} onHere={reportHere} onCancel={() => setPick(null)} />}
       {mapErr && <p className="map-error" role="alert">O mapa base não carregou ({mapErr}). Os dados continuam no painel.</p>}
 
-      <Sheet snap={snap} onSnap={setSnap} header={mode} label={mode === 'route' ? 'Rota' : mode === 'search' ? 'Busca' : `Chuva em ${shown.name}`}>
+      {!nav.trip && <Sheet snap={snap} onSnap={setSnap} header={mode} label={mode === 'route' ? 'Rota' : mode === 'search' ? 'Busca' : `Chuva em ${shown.name}`}>
         {mode === 'search' && ['from', 'to'].includes(target) && loc && !loc.quiet && loc.phase !== 'off' && locNote}
         {mode === 'search' && (
           <SearchPanel target={target} region={regionId} at={at} places={places} recents={['to', 'from'].includes(target) ? places.recent : []} onChoose={choose}
             onBack={() => setMode(to ? 'route' : 'home')}
             onPickOnMap={() => { setPick(target); setSnap('peek'); }}
-            onLocate={['from', 'to'].includes(target) ? async () => { try { choose((await myPlace()).place); } catch (e) { if (!e.shown) say(e.message); } } : null} />
+            onLocate={target === 'from' ? async () => { try { choose((await myPlace()).place); } catch (e) { if (!e.shown) say(e.message); } } : null} />
         )}
         {mode === 'home' && (
           <HomePanel city={shown} conditions={conditions} measurements={measurements} summary={summary} places={places} chips={chips} at={atCoords} now={now} locNote={locNote}
@@ -314,16 +321,18 @@ export default function App() {
         )}
         {mode === 'route' && (
           <RoutePanel city={shown} zone={nearestZone(shown.zones, to?.coords || from?.coords)} conditions={conditions} trip={trip} from={from} travel={travel} chips={chips} header={desktop && routeHeader} locNote={loc?.phase !== 'off' && locNote}
-            onTravel={setTravel} onFrom={() => openSearch('from')} onCompare={() => setPrefs({ compare: true })}
+            onStart={() => nav.start({ route: route.routes[choice], hazards: route.hazards, to, mode: travel })} onTravel={setTravel} onFrom={() => openSearch('from')} onCompare={() => setPrefs({ compare: true })}
             onSave={to && to.title !== MINE && !places.saved.some((p) => p.title === to.title) ? () => { addSaved(to); say(`${to.title} salvo neste aparelho.`); } : null} />
         )}
-      </Sheet>
+      </Sheet>}
 
       <ReportDialog open={open === 'report'} point={reportPoint} onClose={() => setOpen(null)} onSubmit={sendReport} onRepick={() => { setOpen(null); setPick('report'); }} />
-      <SettingsDrawer open={open === 'menu'} onClose={() => setOpen((o) => (o === 'menu' ? null : o))} onAlarm={() => setOpen('alarm')} onState={() => { setOpen(null); lookAt(STATE_VIEW); setSnap('peek'); }} theme={themeChoice} onTheme={setTheme} prefs={prefs} onPrefs={setPrefs} onClearRecent={clearRecent} places={places}
+      <SettingsDrawer open={open === 'menu'} onClose={() => setOpen((o) => (o === 'menu' ? null : o))} onAlarm={() => setOpen('plan')} onState={() => { setOpen(null); lookAt(STATE_VIEW); setSnap('peek'); }} theme={themeChoice} onTheme={setTheme} prefs={prefs} onPrefs={setPrefs} onClearRecent={clearRecent} places={places}
         onRemove={(k) => (k === 'home' ? setHome(null) : k === 'work' ? setWork(null) : removeSaved(k))} onAdd={() => { setOpen(null); openSearch('new'); }} sources={cond?.sources} live={measurements.live} here={here} onMoveHere={() => { setOpen(null); openSearch('here'); }} onForgetHere={() => { forget(); say('Ponto apagado.'); }} />
       <CityDialog open={open === 'city'} cities={meta.cities} current={region.id} onPick={pickCity} onLocate={() => { setOpen(null); locateMe(); }} onClose={() => setOpen(null)} />
-      {open === 'alarm' && <AlarmDialog alarm={alarm} places={places} here={here} trip={{ from, to, mode: travel }} onClose={() => setOpen(null)} />}
+      {open === 'plan' && <PlanDialog alarm={alarm} places={places} region={regionId} at={at} trip={{ from, to, mode: travel }} onClose={() => setOpen(null)}
+        onMyPlace={async () => (await myPlace()).place} onRecent={(p) => prefs.recents && p.title !== MINE && addRecent(p)} />}
+      <UpdateDialog />
       {alarm.ringing && <AlarmRinging ring={alarm.ringing} onStop={alarm.stop} />}
       <div className="toast" role="status" aria-live="polite">{toast}</div>
     </div>

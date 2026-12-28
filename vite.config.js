@@ -22,6 +22,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': API,
+      '/chuva-sp.apk': API,
       '/ws': { target: API.replace('http', 'ws'), ws: true },
     },
   },

@@ -1,7 +1,6 @@
 ext {
     minSdkVersion = 26
     compileSdkVersion = 37
-    // 36: a partir do 37 o Android bloqueia endereços da rede de casa sem mais uma permissão, e a API roda no PC
     targetSdkVersion = 36
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'

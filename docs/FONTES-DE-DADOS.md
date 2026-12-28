@@ -62,6 +62,7 @@ Tudo abaixo foi testado de verdade em 16/12/2026, a partir do PC de desenvolvime
 | RainViewer (radar) | funciona, sem chave | Plano gratuito vai só até zoom 7: mostra a região, não o bairro. No zoom do app virava um borrão sem informação. |
 | REDEMET (radar da FAB) | exige chave de API | Fora do escopo de "sem chave" do MVP. |
 | Overpass API | 502 por capacidade em várias tentativas | Instável para uso em tempo real. Trocado por recorte das ruas a partir dos tiles. |
+| Transitous (`api.transitous.org`, MOTIS) | **em uso** para ônibus, metrô e trem: horários programados da ARTESP e da SPTrans | Projeto comunitário e sem garantia. Pede uso não comercial, projeto de código aberto, contato no User-Agent, crédito visível e poucas consultas por dia. |
 | CGE (alagamentos da capital, quase em tempo real) | página pública | Sem API nem licença clara; precisa de autorização antes de usar. |
 | Trânsito ao vivo | sem fonte aberta | As APIs conhecidas são pagas ou exigem parceria; a rota usa os pontos de alagamento como indicador de onde o trânsito para. |
 
@@ -78,7 +79,7 @@ Não foi preciso plano B com scraper: todas as fontes usadas expõem JSON.
 
 **Limites usados, todos publicados:** chuva fraca, moderada (2,5 mm/h), forte (10 mm/h) e violenta (50 mm/h) da OMM; sensação térmica do NWS; cotas dos rios do SP Águas.
 
-**Retirado em 28/12/2026 por não ter fonte:** "pode alagar" calculado por nós; pesos da rota; efeito da maré no risco; "melhor hora para sair" com nota própria; velocidade, espera e preço de ônibus, metrô e trem; barras médias no gráfico do pluviômetro; mistura de chuva medida com prevista na pintura do mapa.
+**Retirado em 28/12/2026 por não ter fonte:** "pode alagar" calculado por nós; pesos da rota; efeito da maré no risco; "melhor hora para sair" com nota própria; velocidade, espera e preço de ônibus, metrô e trem (voltaram no mesmo dia com horário programado do Transitous, sem preço); barras médias no gráfico do pluviômetro; mistura de chuva medida com prevista na pintura do mapa.
 
 **Regras de produto (decisão nossa, não dado):** na rota, com 2 mm/h ou mais ou chance de chuva de 60%, cada registro de alagamento evitado vale até 5 min de desvio, no máximo 12 min; desvio de até +50% ou +12 min; passo a pé de 4,5 km/h (ajustado em 28/12/2026 comparando 6 trajetos em Santos com o Google Maps); aviso a 5 km da pessoa ou 2 km da rota; relato some em 3 h.
 **Aproximado, com aviso na tela:** trecho pintado de 150 m quando a fonte não diz o trecho; posição de parte das estações do CEMADEN.

@@ -23,12 +23,13 @@ const arc = ([x1, y1], [x2, y2], n = 48) => {
 const STATE_EXT = [-53.6, -25.7, -43.8, -19.4];
 
 /** Mapa sempre vivo: chuva, ruas alagadas e risco aparecem o tempo todo; a rota entra por cima. */
-export default function MapView({ region, theme, layers, hazards, rainGrid, gauges, reports, route, choice, from, to, me, pickMode, onPick, focus, onError, padding, searching, zones, onVote, onGo, onChoice }) {
+export default function MapView({ region, theme, layers, hazards, rainGrid, gauges, reports, route, choice, from, to, me, pickMode, onPick, focus, onError, padding, searching, zones, nav, onVote, onGo, onChoice }) {
   const el = useRef(null);
   const mapRef = useRef(null);
   const data = useRef({});
   const on = useRef({}); // sempre as funções da última renderização
-  useEffect(() => { Object.assign(on.current, { vote: onVote, go: onGo, choice: onChoice }); });
+  const going = !!nav; // navegando
+  useEffect(() => { Object.assign(on.current, { vote: onVote, go: onGo, choice: onChoice, loose: nav?.onLoose }); });
   // as zonas são só previsão; a chuva medida aparece nos pluviômetros
   const cols = region.rainGrid?.cols || 7;
   const field = useMemo(() => ({ points: fieldPoints(zones?.points, rainGrid, region.bbox, cols) }), [zones, rainGrid, region, cols]);
@@ -147,7 +148,7 @@ export default function MapView({ region, theme, layers, hazards, rainGrid, gaug
 
   // rota nova se desenha da origem ao destino
   useEffect(() => {
-    if (!route?.computedAt || reduced()) return;
+    if (!route?.computedAt || reduced() || nav) return;
     let raf = 0;
     const t0 = performance.now();
     const step = (now) => {
@@ -160,14 +161,14 @@ export default function MapView({ region, theme, layers, hazards, rainGrid, gaug
     drawn.current = 0;
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); drawn.current = 1; };
-  }, [route?.computedAt]);
+  }, [route?.computedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // enquadra a rota e põe as bolhas de tempo (estilo "11 min · Melhor")
   useEffect(() => {
     const map = mapRef.current;
     markers.current.forEach((m) => m.remove());
     markers.current = [];
-    if (!map || !route) return;
+    if (!map || !route || nav) return;
     const all = route.routes.flatMap((r) => r.coords);
     const b = all.reduce((acc, c) => acc.extend(c), new maplibregl.LngLatBounds(all[0], all[0]));
     if (fitted.current !== route) map.fitBounds(b, { padding: padding(), duration: reduced() ? 0 : 650, maxZoom: 16 });
@@ -184,7 +185,22 @@ export default function MapView({ region, theme, layers, hazards, rainGrid, gaug
       const at = r.coords[Math.floor(r.coords.length * [0.42, 0.62, 0.78][i])];
       markers.current.push(new maplibregl.Marker({ element: e, anchor: 'bottom' }).setLngLat(at).addTo(map));
     });
-  }, [route, choice]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [route, choice, going]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // navegação: o mapa anda e gira com a pessoa até ela arrastar
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !going) return;
+    const loose = () => on.current.loose?.();
+    map.on('dragstart', loose);
+    return () => { map.off('dragstart', loose); fitted.current = null; map.easeTo({ bearing: 0, duration: 0 }); };
+  }, [going]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !nav?.now || !nav.follow) return;
+    // a pessoa fica um pouco abaixo do meio: o que importa está à frente
+    map.easeTo({ center: nav.now.pos, bearing: nav.now.heading, zoom: Math.max(16.5, Math.min(map.getZoom(), 18)), offset: [0, 90], duration: reduced() ? 0 : 900, easing: (t) => t, essential: true });
+  }, [nav?.now, nav?.follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // escolher ponto no mapa
   useEffect(() => {

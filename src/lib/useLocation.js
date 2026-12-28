@@ -3,10 +3,6 @@ import { api } from './api.js';
 import { isRough, locate, locateError, saveHere, savedHere, whereAmI } from './locate.js';
 
 export const regionAt = async (coords) => (await api(`/api/region?at=${coords.join(',')}`)).region;
-/** Nome do lugar num ponto (mapa ou GPS), ou null sem resposta. */
-export const nameAt = async (coords, regionId) => {
-  try { return (await api(`/api/reverse?region=${regionId}&at=${coords.join(',')}`, { timeoutMs: 7000 })).place; } catch { return null; }
-};
 
 /** Onde a pessoa está: pelo aparelho, ou pelo ponto que ela marcou (`here`). */
 export function useLocation() {

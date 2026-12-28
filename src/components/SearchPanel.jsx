@@ -1,11 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { api } from '../lib/api.js';
 import { km } from '../lib/format.js';
+import { searchPlaces } from '../lib/geocode.js';
 import Icon from './Icon.jsx';
 
 const TITLES = { to: 'Para onde?', from: 'De onde você sai?', here: 'Onde você está agora?', home: 'Definir Casa', work: 'Definir Trabalho', new: 'Salvar um lugar' };
 
-/** Busca em tela cheia (estilo "Para onde?"), combobox acessível com resultados em lista. */
+/** `onLocate` só vem na partida: "minha localização" não é destino. Busca em tela cheia (estilo "Para onde?"), combobox acessível com resultados em lista. */
 export default function SearchPanel({ target, region, at, places, recents, onChoose, onBack, onPickOnMap, onLocate }) {
   const id = useId();
   const listId = `${id}-list`;
@@ -28,8 +28,7 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
       ctrl.current = new AbortController();
       setState('loading');
       try {
-        const r = await api(`/api/geocode?region=${region}&q=${encodeURIComponent(text)}${at && `&at=${at}`}${asked?.q === q || pasted.current || /\b\d{5}-?\d{3}\b/.test(text) ? '&asked=1' : ''}`, { signal: ctrl.current.signal, timeoutMs: 25_000 });
-        setItems(r.results); setActive(0); setState('ok');
+        setItems(await searchPlaces({ region, q: text, at, asked: asked?.q === q || pasted.current || /\b\d{5}-?\d{3}\b/.test(text), signal: ctrl.current.signal })); setActive(0); setState('ok');
       } catch (e) { if (e.name !== 'AbortError') { setErr(e.message); setState('error'); } }
     }, 300);
     return () => clearTimeout(t);
@@ -95,7 +94,7 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
           {onLocate && (
             <li><button type="button" className="row" onClick={onLocate}><span className="row__icon"><Icon name="locate" /></span><span className="row__text"><strong>Minha localização</strong><span>Usar a localização do aparelho</span></span></button></li>
           )}
-          <li><button type="button" className="row" onClick={onPickOnMap}><span className="row__icon"><Icon name="pin" /></span><span className="row__text"><strong>Escolher no mapa</strong><span>Toque no ponto exato</span></span></button></li>
+          {onPickOnMap && <li><button type="button" className="row" onClick={onPickOnMap}><span className="row__icon"><Icon name="pin" /></span><span className="row__text"><strong>Escolher no mapa</strong><span>Toque no ponto exato</span></span></button></li>}
           {quick.map((x) => (
             <li key={x.key}><button type="button" className="row" onClick={() => onChoose(x.place)}><span className="row__icon"><Icon name={x.icon} /></span><span className="row__text"><strong>{x.title}</strong><span>{x.subtitle}</span></span></button></li>
           ))}

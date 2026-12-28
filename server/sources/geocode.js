@@ -130,24 +130,34 @@ async function nominatim(q, at) {
   return { features: [] };
 }
 
-/** `asked`: a pessoa pediu a busca (não é sugestão ao digitar), então o Nominatim pode cobrir uma falha do Photon. */
-export async function geocode(region, typed, at = region.center, asked = false) {
+/** O que perguntar ao Photon: o texto e, se tiver número da casa, também sem ele (com número ele só traz ruas que o têm no mapa). */
+export function photonUrls(typed, at) {
   const q = cleanAddress(typed) || typed;
   const named = cityInAddress(q);
   const [minLon, minLat, maxLon, maxLat] = stateBbox;
-  const bias = named ? getRegion(named).center : at;
-  const [lon, lat] = bias;
+  const [lon, lat] = named ? getRegion(named).center : at;
   const num = houseNumberOf(q);
-  const urlOf = (text) => `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&limit=20&lat=${lat}&lon=${lon}&location_bias_scale=0.1&zoom=14` +
-    `&bbox=${minLon},${minLat},${maxLon},${maxLat}&lang=default`;
-  const ask = async (text) => {
+  return [q, num && q.replace(new RegExp(`,?\\s*(n[º°o.]*\\s*)?\\b${num}\\b`, 'i'), '')].filter(Boolean).map((text) =>
+    `https://photon.komoot.io/api/?q=${encodeURIComponent(text)}&limit=20&lat=${lat}&lon=${lon}&location_bias_scale=0.1&zoom=14` +
+    `&bbox=${minLon},${minLat},${maxLon},${maxLat}&lang=default`);
+}
+
+/**
+ * `asked`: a pessoa pediu a busca (não é sugestão ao digitar), então o Nominatim pode cobrir uma falha do Photon.
+ * `found`: respostas do Photon que o aparelho já buscou, na ordem de photonUrls.
+ */
+export async function geocode(region, typed, at = region.center, asked = false, found = null) {
+  const q = cleanAddress(typed) || typed;
+  const named = cityInAddress(q);
+  const num = houseNumberOf(q);
+  const ask = async (url) => {
     if (Date.now() < photonOff) throw new SourceError('Photon', 'fora do ar há pouco');
-    try { return await fetchJson('Photon', urlOf(text), { timeoutMs: 5000, retries: 0 }); } catch (e) { photonOff = Date.now() + 5 * 60_000; throw e; }
+    try { return await fetchJson('Photon', url, { timeoutMs: 5000, retries: 0 }); } catch (e) { photonOff = Date.now() + 5 * 60_000; throw e; }
   };
-  // com número, o Photon só traz ruas que têm aquele número no mapa; sem ele, acha a rua perto da pessoa
-  const [r, street] = await Promise.all([asked ? ask(q).catch(() => nominatim(q, bias)) : ask(q), num ? ask(q.replace(new RegExp(`,?\\s*(n[º°o.]*\\s*)?\\b${num}\\b`, 'i'), '')).catch(() => null) : null]);
+  const [full, noNumber] = photonUrls(typed, at);
+  const [r, street] = found || await Promise.all([asked ? ask(full).catch(() => nominatim(q, named ? getRegion(named).center : at)) : ask(full), noNumber ? ask(noNumber).catch(() => null) : null]);
   const seen = new Set();
-  const list = [...(r.features || []), ...(street?.features || [])]
+  const list = [...(r?.features || []), ...(street?.features || [])]
     .filter((f) => f?.geometry?.type === 'Point' && cityAt(f.geometry.coordinates))
     .map((f) => toPlace(f, num, region.name))
     // mesma rua em vários trechos no mesmo bairro vira um resultado só
@@ -158,10 +168,10 @@ export async function geocode(region, typed, at = region.center, asked = false) 
   return [...(city ? rankNear([city], at) : []), ...inCity, ...ranked.filter((x) => !inCity.includes(x))].slice(0, 12);
 }
 
+export const reverseUrl = ([lon, lat]) => `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=6&radius=0.08&lang=default`;
 /** Nome do lugar num ponto do mapa ou do GPS. */
-export async function reverse(region, [lon, lat]) {
-  const url = `https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=6&radius=0.08&lang=default`;
-  const r = await fetchJson('Photon', url, { timeoutMs: 6000, retries: 1 });
+export const reverse = async (at) => nameOf(await fetchJson('Photon', reverseUrl(at), { timeoutMs: 6000, retries: 1 }));
+export function nameOf(r) {
   const fs = (r.features || []).filter((f) => f?.properties?.type !== 'postcode' && f?.properties?.osm_value !== 'postcode');
   // ponto tocado: o nome é a rua (com número, se o mapa tiver); um lugar colado ao ponto vira "perto de"
   const st = fs.find((f) => f.properties.type === 'street') || fs.find((f) => f.properties.street);

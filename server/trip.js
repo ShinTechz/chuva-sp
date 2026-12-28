@@ -4,17 +4,18 @@ import { nowLocalIn, periodWindow, reportHazards } from './lib/risk.js';
 import { addHours, departures, exposure, worstExposure } from './lib/zones.js';
 import { cityAt, getRegion, pointsIn, state } from './regions/index.js';
 import { gaugesFor } from './sources/cemaden.js';
-import { describe, labelRoutes, nameHighways, planRoute, tradeOff } from './sources/routing.js';
+import { describe, labelRoutes, nameHighways, planRoute, planTransit, tradeOff } from './sources/routing.js';
 import { cache, reports as reportStore } from './store.js';
 
 /** Chuva forte no caminho todo, só para o teste do despertador. */
 const fakeRain = (x) => ({ rainS: x.durationS, heavyS: x.durationS, heatS: 0, maxMm: 10, maxProb: 100, maxHeat: null, known: true, fake: true });
 
 /**
- * Compara as rotas entre dois pontos do estado, com a chuva e os alagamentos do caminho. Devolve `{ failed }` se o serviço de rotas não responder.
+ * Compara as rotas entre dois pontos do estado, com a chuva e os alagamentos do caminho. Devolve `{ failed }` se o serviço de rotas não responder e `{ none }` se não há linha de transporte público.
  * `inMin`: sai daqui a tantos minutos (só com o período "agora"). `fake`: finge chuva forte no caminho.
+ * `wait`: a saída pode ser até tantas horas depois; vale a pior chuva dessa janela.
  */
-export async function planTrip({ from, to, mode, period, inMin = 0, fake = false }) {
+export async function planTrip({ from, to, mode, period, inMin = 0, fake = false, wait = 0 }) {
   const nowLocal = nowLocalIn(state.timezone);
   const live = period === 'agora';
   const cityIds = [...new Set([cityAt(from), cityAt(to)])];
@@ -35,20 +36,22 @@ export async function planTrip({ from, to, mode, period, inMin = 0, fake = false
   const starts = live ? [nowLocal] : periodWindow(grid[0]?.hours || [], period, nowLocal).hours.map((h) => h.time);
   const start = addHours(starts[0] || nowLocal, inMin / 60);
   const ctx = { grid, gauges: stations, start, live: live && inMin < 60 }; // a chuva medida só vale para a próxima hora
-  const key = `route:${from}:${to}:${mode}:${start.slice(0, 13)}:${period}:${fake}:${hazards.map((h) => h.id + h.status).join('|')}`;
+  const key = `route:${from}:${to}:${mode}:${start.slice(0, mode === 'transit' ? 15 : 13)}:${wait}:${period}:${fake}:${hazards.map((h) => h.id + h.status).join('|')}`;
   const r = await cache.get(key, config.ttl.route, async () => {
-    const weigh = (x) => (fake ? fakeRain(x) : live ? exposure(x, ctx) : worstExposure(x, ctx, starts));
+    const weigh = (x) => (fake ? fakeRain(x) : live && !wait ? exposure(x, ctx) : worstExposure(x, ctx, live ? Array.from({ length: wait + 1 }, (_, i) => addHours(start, i)) : starts));
     const finish = ({ primary, alternative, routes, ...plan }) => { // eslint-disable-line no-unused-vars
       const list = labelRoutes(routes.map(({ r: x, via }) => ({ via, ...describe(x, local) })));
       const quiet = new Set(list.flatMap((x) => x.known));
       return { ...plan, why: [...plan.why, ...tradeOff(list)], routes: list, quiet: local.filter((h) => h.status === 'normal' && quiet.has(h.id)) };
     };
-    const plan = await planRoute({ from, to, mode, hazards, weigh, compare: true, points: local });
-    await nameHighways(plan.routes);
+    const plan = mode === 'transit' ? await planTransit({ from, to, start, hazards, weigh, points: local }) : await planRoute({ from, to, mode, hazards, weigh, compare: true, points: local });
+    if (!plan) return { none: true };
+    if (mode !== 'transit') await nameHighways(plan.routes);
     const best = plan.outcome === 'desvio' ? plan.alternative : plan.primary;
-    return { ...finish(plan), departures: live ? departures(best, ctx) : null };
+    return { ...finish(plan), departures: live && mode !== 'transit' ? departures(best, ctx) : null };
   });
   if (!r.data) return { failed: r.error };
+  if (r.data.none) return r.data;
   const { quiet, ...data } = r.data;
   return { ...data, hazards: [...hazards, ...quiet], period, computedAt: new Date(r.fetchedAt).toISOString() };
 }
