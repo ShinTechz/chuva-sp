@@ -44,7 +44,8 @@ Outros comandos:
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | 76 testes (resposta das 24 h, valores do mapa, municípios, avisos, localização, risco, zonas, calor, período Agora, grade de chuva, medições e idade da leitura, cotas dos rios, banco de dados, aviso de chuva, ruas dos pontos, CEMADEN, cache, relatos e votos, rotas) |
+| `npm run check` | Lint, testes e build, nesta ordem. Rode antes de cada commit |
+| `npm test` | 88 testes (API, viagem, resumo da cidade, resposta das 24 h, valores do mapa, municípios, avisos, localização, risco, zonas, calor, período Agora, grade de chuva, medições e idade da leitura, cotas dos rios, banco de dados, aviso de chuva, ruas dos pontos, CEMADEN, cache, relatos e votos, rotas) |
 | `npm run build` e depois `npm start` | Versão de produção num processo só, em http://localhost:8787 |
 | `npm run bake:state` | Regera os municípios (IBGE) e os pontos oficiais de alagamento (SGB e GeoSampa). Leva alguns minutos |
 | `npm run bake` | Regera a posição aproximada dos pluviômetros do estado (Nominatim, 1 req/s). Rodar depois do anterior |
@@ -60,7 +61,7 @@ SQLite (`node:sqlite`, já vem no Node), em `server/data/chuva.db`, criado na pr
 
 | Tabela | Guarda |
 |---|---|
-| `reports` | relatos de alagamento, inclusive os que já saíram do mapa (com o identificador aleatório do aparelho) |
+| `reports` | relatos de alagamento, inclusive os que já saíram do mapa (com o identificador aleatório do aparelho e, nos votos, um resumo da rede feito com chave; o IP não é gravado) |
 | `readings` | chuva medida por estação e horário |
 | `forecasts` | chance e milímetros previstos antes de cada hora começar |
 
@@ -120,7 +121,13 @@ O que foi testado em cada fonte, formatos e o que ficou de fora estão em [docs/
 ```
 chuva-santos/
 ├─ server/                 API Node (sem framework; só a lib "ws")
-│  ├─ index.js             rotas HTTP, WebSocket, atualização periódica
+│  ├─ index.js             sobe o servidor
+│  ├─ routes.js            uma função por rota da API
+│  ├─ conditions.js        junta as fontes na situação de uma cidade
+│  ├─ trip.js              compara as rotas entre dois pontos
+│  ├─ live.js              WebSocket, leitura periódica e histórico
+│  ├─ store.js, db.js      cache, banco e relatos
+│  ├─ respond.js           resposta JSON, leitura do corpo, arquivos do build
 │  ├─ config.js            TTLs, limites de relato e de desvio
 │  ├─ reports.js           validação, limite por dispositivo, expiração
 │  ├─ lib/                 cache, fetch com retry, geometria, motor de risco
@@ -129,9 +136,10 @@ chuva-santos/
 │  ├─ regions/santos/      curadoria de Santos, que tem prioridade sobre a gerada
 │  └─ tests/               node:test
 ├─ src/                    front React
-│  ├─ map/                 estilo claro/escuro, paleta, ícones do mapa, ruas pintadas por risco
-│  ├─ components/          folha, busca, cards de rota, régua, legenda, relato, ícones próprios
-│  └─ lib/                 cliente da API, WebSocket com reconexão, lugares salvos, tema, formatação
+│  ├─ App.jsx              navegação entre início, busca e rota
+│  ├─ map/                 mapa, camadas, cartões ao tocar, estilo claro/escuro, ruas pintadas por risco
+│  ├─ components/          painéis de início e rota, busca, cards de rota, régua, legenda, relato, ícones próprios
+│  └─ lib/                 hooks de dados (cidade, rota, medições, localização), cliente da API, WebSocket com reconexão, lugares salvos, tema, formatação
 ├─ scripts/                dev (sobe tudo), bake-state (municípios e pontos), bake-region (posição das estações), bake-streets (ruas dos pontos)
 └─ docs/                   arquitetura, fontes, decisões, roteiro de apresentação
 ```
@@ -149,7 +157,7 @@ chuva-santos/
 - **Maré é de modelo** (Open-Meteo Marine, grade de ~5 km), não a tábua oficial da Marinha. Serve para dizer quando a maré está alta, não o valor exato no cais.
 - **A previsão erra pancadas de verão**: na conferência com 196 pluviômetros ela não acertou nenhuma das 32 estações com 5 mm ou mais em 24 h (um dia só de amostra).
 - **Serviços públicos gratuitos** (Open-Meteo, Valhalla, Photon, OpenFreeMap) têm limite de uso; a previsão fica em `server/data/cache.json` para reiniciar sem gastar o limite. Para produção seria preciso hospedar os próprios ou contratar.
-- **Limite por dispositivo** usa um ID no `localStorage` + IP. Barra spam casual, não um ataque.
+- **Limite por dispositivo** usa um ID no `localStorage` + a rede (IP). O voto vale um por rede, então vizinhos no mesmo Wi-Fi contam como um. Barra spam casual, não um ataque, e atrás de um proxy é preciso ler o IP que ele informar.
 - **Chuva pintada no mapa é só previsão**, interpolada. A medida aparece nos pluviômetros (camada própria) e no painel.
 - **Sem trânsito ao vivo**: não há fonte aberta de trânsito. A rota diz "se alagar, o trânsito para" com base nos pontos que cruza.
 - **Aviso no celular antes de sair** (Casa e Trabalho) ainda não existe: precisa do app hospedado em https.

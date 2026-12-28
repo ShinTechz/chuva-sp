@@ -26,7 +26,7 @@ Santos alaga com chuva forte somada à maré alta. Os apps de trânsito mostram 
 ## 4. Engenharia (1 min)
 - Cache com stale-if-error: se uma fonte cai, o app continua com o último dado válido e avisa no painel de fontes.
 - Rotas com polígonos a evitar no Valhalla e regra de desvio aceitável (+50% ou +12 min).
-- 29 testes. Arquitetura por região: outra cidade é uma pasta de configuração.
+- 88 testes, inclusive da API, e um comando só (`npm run check`) para lint, testes e build. Arquitetura por região: outra cidade é uma pasta de configuração.
 
 ## 5. Próximos passos (30 s)
 Aviso no celular quando o trajeto salvo entrar em risco, tábua oficial de maré, camada de furtos da SSP-SP, validação dos pontos com a Defesa Civil.

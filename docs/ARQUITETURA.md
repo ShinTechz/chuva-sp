@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-Dois processos locais: uma API Node pequena (porta 8787) e o front React servido pelo Vite (porta 5173, com proxy para `/api` e `/ws`). Em produção (`npm start`) a própria API serve o `dist/`.
+Dois processos locais: uma API Node pequena (porta 8787) e o front React servido pelo Vite (porta 5174, com proxy para `/api` e `/ws`). Em produção (`npm start`) a própria API serve o `dist/`.
 
 ```mermaid
 sequenceDiagram
@@ -27,7 +27,8 @@ sequenceDiagram
 
 ## Backend
 
-- **Sem framework HTTP.** `node:http` resolve as rotas da API; a única dependência do servidor é `ws`.
+- **Um arquivo por assunto.** `routes.js` valida o pedido e responde; `conditions.js` e `trip.js` fazem a conta; `live.js` cuida do que roda sozinho; `store.js` guarda cache, banco e relatos. As rotas não falam com as fontes de previsão e medição, só com esses módulos.
+- **Sem framework HTTP.** `node:http` resolve as rotas da API (tabela `ROUTES`); a única dependência do servidor é `ws`.
 - **Banco SQLite** (`node:sqlite`, `server/db.js`): relatos, chuva medida e previsões, em `server/data/chuva.db`. A cada 5 min o servidor grava o histórico.
 - **Cache com stale-if-error** (`server/lib/cache.js`): se uma fonte cai, o app continua com o último dado bom e marca como desatualizado. Requisições simultâneas compartilham a mesma promessa.
 - **fetch com timeout e retry exponencial** só para 429/5xx/rede (`server/lib/http.js`). Erros carregam o nome da fonte, que aparece na interface.
@@ -61,7 +62,14 @@ Status final: `alagado` > `risco` (médio ou alto) > `normal`.
 4. Mede cada rota: pontos cruzados e minutos sob chuva, chuva forte e calor na hora em que a pessoa passa. Vence a que passa por menos ruas com relato de alagamento, depois por menos lugares que já alagaram e têm chuva forte; depois vale a regra de `RULE` (`server/lib/zones.js`): com chuva, cada registro evitado compensa até 5 min; sem chuva, a mais rápida.
 5. Classifica: `livre`, `desvio`, `desvio-longo` (acima de +50% ou +12 min), `sem-desvio`, `ponta-em-risco`, e devolve os motivos (`why`) e a comparação de horários (`departures`).
 
+## Qualidade
+
+`npm run check` roda lint (`oxlint`, sem avisos), testes (`node:test`) e build. O teste da API sobe o servidor de verdade com `CHUVA_DATA` (pasta temporária) e `CHUVA_OFFLINE=1` (não busca nada fora sozinho), para nunca tocar no banco real. Os componentes de tela não têm teste automático: foram conferidos no navegador.
+
 ## Front
+
+- **Dados separados da tela.** Cada hook em `src/lib/` cuida de um assunto (`useConditions`, `useRoute`, `useMeasurements`, `useLocation`); `cityNow` resume a cidade numa função pura, com teste. `App.jsx` só junta os hooks com a navegação, e os painéis (`HomePanel`, `RoutePanel`) só mostram.
+- **Mapa em três partes:** `MapView.jsx` (ciclo de vida e animações), `layers.js` (camadas) e `popups.js` (cartões ao tocar).
 
 - **Layout:** o mapa ocupa a tela inteira (`position: fixed`), tudo flutua sobre ele. No celular, uma folha inferior arrastável com três alturas (espiar, metade, quase cheia; a alça também funciona por clique e teclado). A partir de 900 px, a mesma folha vira painel fixo de 420 px **à direita**, e o centro do mapa é deslocado para o espaço livre (`map.setPadding`). Um único selo no topo (temperatura, chuva medida e há quanto tempo). Botão "Menu" em destaque no canto superior esquerdo; camadas só nas Configurações. Botão redondo de localização ao lado do painel; Relatar embaixo. Tema, lugares salvos, fontes e "como ler os dados" ficam no menu, que abre pela esquerda, do lado do botão (`SettingsDrawer`, `<dialog>` nativo).
 - **Modos:** início ("Para onde?", Casa/Trabalho, chuva, e as listas recolhíveis de pontos e pluviômetros), busca em tela cheia e rota (cabeçalho origem/destino, carro/a pé, período, cards de rota). As camadas do mapa nunca somem; a rota entra por cima com bolhas de tempo ("Mais rápida", "Mais segura") e os dois cards ficam lado a lado.
