@@ -1,15 +1,6 @@
 import { useMemo } from 'react';
 import { BANDS, zoneValues } from '../map/zoneField.js';
 
-export const LAYERS = [
-  { id: 'poi', icon: 'shop', label: 'Comércios e serviços' },
-  { id: 'rain', icon: 'rain', label: 'Chuva prevista' },
-  { id: 'heat', icon: 'sun', label: 'Calor previsto' },
-  { id: 'hazards', icon: 'flood', label: 'Áreas de alagamento' },
-  { id: 'gauges', icon: 'gauge', label: 'Pluviômetros' },
-  { id: 'reports', icon: 'report', label: 'Relatos' },
-];
-
 const rgba = ([r, g, b, a]) => `rgba(${r}, ${g}, ${b}, ${Math.min(1, a + 0.3)})`;
 /** Escala das zonas: mesmas cores do mapa. `only` limita às grandezas que aparecem agora. */
 export function ZoneKey({ only = ['rain', 'heat'] }) {

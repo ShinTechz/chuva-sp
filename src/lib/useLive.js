@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 export function useLive(regionId, onMessage) {
   const [state, setState] = useState('conectando');
   const cb = useRef(onMessage);
-  cb.current = onMessage;
+  useEffect(() => { cb.current = onMessage; });
 
   useEffect(() => {
     let ws, timer, attempt = 0, closed = false;

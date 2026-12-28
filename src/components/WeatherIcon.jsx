@@ -1,16 +1,4 @@
-/** Condição do tempo pelos códigos da OMM usados no Open-Meteo. */
-export function condition(code, day = true) {
-  if (code === 0) return ['clear', day ? 'Ensolarado' : 'Céu limpo'];
-  if (code === 1) return ['clear', day ? 'Sol com poucas nuvens' : 'Poucas nuvens'];
-  if (code === 2) return ['partly', 'Parcialmente nublado'];
-  if (code === 3) return ['cloud', 'Nublado'];
-  if (code === 45 || code === 48) return ['fog', 'Neblina'];
-  if (code >= 51 && code <= 57) return ['drizzle', 'Garoa'];
-  if (code === 61 || code === 80) return ['drizzle', 'Chuva fraca'];
-  if (code === 65 || code === 82) return ['rain', 'Chuva forte'];
-  if (code >= 95) return ['storm', 'Trovoadas'];
-  return code == null ? ['cloud', 'Sem dado'] : ['rain', 'Chuva'];
-}
+import { condition } from '../lib/weatherCode.js';
 
 const CLOUD = 'M8 23.5a5.5 5.5 0 0 1-.6-10.96A7.5 7.5 0 0 1 21.7 11 6.3 6.3 0 0 1 22 23.5z';
 const drops = (xs) => xs.map((x) => <path key={x} d={`M${x} 24.5c1.6 2 2.2 2.9 2.2 3.8a2.2 2.2 0 0 1-4.4 0c0-.9.6-1.8 2.2-3.8z`} fill="var(--wx-drop)" />);

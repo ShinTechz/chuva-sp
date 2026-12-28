@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import WeatherIcon, { condition } from './WeatherIcon.jsx';
+import WeatherIcon from './WeatherIcon.jsx';
+import { condition } from '../lib/weatherCode.js';
 
 const TABS = {
   temp: { label: 'Temperatura', unit: '°', say: 'graus' },

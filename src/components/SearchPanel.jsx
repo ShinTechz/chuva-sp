@@ -22,7 +22,7 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
   useEffect(() => { input.current?.focus(); }, [target]);
   useEffect(() => {
     const text = q.trim();
-    if (text.length < 3) { setItems([]); setState('idle'); return; }
+    if (text.length < 3) return;
     const t = setTimeout(async () => {
       ctrl.current?.abort();
       ctrl.current = new AbortController();
@@ -34,6 +34,11 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
     }, 300);
     return () => clearTimeout(t);
   }, [q, region, at, asked]);
+
+  const type = (text) => {
+    setQ(text);
+    if (text.trim().length < 3) { ctrl.current?.abort(); setItems([]); setState('idle'); }
+  };
 
   const onKey = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(items.length - 1, a + 1)); }
@@ -66,10 +71,10 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
           autoComplete="off"
           placeholder={TITLES[target]}
           value={q}
-          onChange={(e) => { pasted.current = e.nativeEvent.inputType === 'insertFromPaste'; setQ(e.target.value); }}
+          onChange={(e) => { pasted.current = e.nativeEvent.inputType === 'insertFromPaste'; type(e.target.value); }}
           onKeyDown={onKey}
         />
-        {q && <button type="button" className="icon-btn" onClick={() => { setQ(''); input.current?.focus(); }} aria-label="Limpar busca"><Icon name="close" size={20} /></button>}
+        {q && <button type="button" className="icon-btn" onClick={() => { type(''); input.current?.focus(); }} aria-label="Limpar busca"><Icon name="close" size={20} /></button>}
       </div>
 
       {state === 'loading' && <p className="search__note" role="status">Buscando…</p>}

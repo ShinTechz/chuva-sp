@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import Sources from './Sources.jsx';
-import { LAYERS, ZoneKey } from './MapOverlays.jsx';
+import { ZoneKey } from './MapOverlays.jsx';
+import { LAYERS } from '../lib/layers.js';
 
 function Switch({ icon, label, on, onChange }) {
   return <button type="button" role="switch" aria-checked={on} className="switch" onClick={() => onChange(!on)}><Icon name={icon} size={22} /><span>{label}</span><i aria-hidden="true" /></button>;

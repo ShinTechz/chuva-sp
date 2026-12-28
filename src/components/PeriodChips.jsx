@@ -1,8 +1,5 @@
 import { periodStart } from '../../server/lib/periods.js';
-
-/** Horários que ainda dá para escolher no dia. "Hoje" começa em "Agora" e nunca mostra o que já passou. */
-export const periodsOf = (periods, nowHour, tomorrow) => Object.keys(periods)
-  .filter((id) => (periods[id].nextHours ? !tomorrow : !!periods[id].tomorrow === tomorrow && periodStart(periods[id], nowHour) < periods[id].end));
+import { periodsOf } from '../lib/period.js';
 
 /** Radiogroup com setas: um dia por vez, para nunca misturar hoje com amanhã. */
 function Radios({ ids, value, onChange, label, className, item, render, style }) {
