@@ -10,7 +10,8 @@ import { handleApi } from './routes.js';
 const serveDist = process.argv.includes('--serve-dist');
 
 async function handle(req, res) {
-  const url = new URL(req.url, 'http://localhost');
+  const url = URL.canParse(req.url, 'http://localhost') ? new URL(req.url, 'http://localhost') : null;
+  if (!url) return fail(res, 400, 'Endereço inválido.');
   if (url.pathname.startsWith('/api/')) return handleApi(req, res, url);
   if (serveDist && req.method === 'GET') return serveStatic(req, res, url.pathname);
   return fail(res, 404, 'Em desenvolvimento, abra o front em http://localhost:5174');

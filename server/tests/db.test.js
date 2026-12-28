@@ -29,3 +29,13 @@ test('previsto x choveu: cruza a previsão feita antes com a leitura do fim da h
   const rows = db.history('santos', now + 3 * 3600_000);
   assert.deepEqual(rows, [{ hour: Date.parse('2026-12-28T17:00:00-03:00'), mm: 1.5, prob: 40, measured: 2.4, stations: 2, rained: 1 }]);
 });
+
+test('relato encerrado esquece quem enviou e quem votou', () => {
+  const db = openDb();
+  let t = 0;
+  const s = createReportStore({ db, ttlMs: 100, now: () => t });
+  s.add({ lat: 0, lon: 0, rain: 'forte', water: 'alagado' }, 'santos', 'eu');
+  s.sweep(); assert.equal(db.openReports(0)[0].device, 'eu');
+  t = 200; s.sweep();
+  assert.deepEqual([db.openReports(0)[0].device, db.openReports(0)[0].voters], [null, {}]);
+});

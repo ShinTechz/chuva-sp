@@ -38,7 +38,6 @@ export async function valhalla(body) {
       durationS: Math.round(trip.summary.time),
       distanceM: Math.round(trip.summary.length * 1000),
       roads: roadsOf(trip),
-      steps: trip.legs.flatMap((l) => l.maneuvers.map((m) => ({ text: m.instruction, distanceM: Math.round(m.length * 1000) }))).slice(0, 60),
     };
   });
 }

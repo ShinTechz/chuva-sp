@@ -38,7 +38,7 @@ npm install
 npm run dev
 ```
 
-Abra http://localhost:5173. O comando sobe a API (porta 8787) e o front (porta 5173) juntos; `Ctrl+C` encerra os dois.
+Abra http://localhost:5174. O comando sobe a API (porta 8787) e o front (porta 5174) juntos; `Ctrl+C` encerra os dois.
 
 Outros comandos:
 
@@ -61,7 +61,7 @@ SQLite (`node:sqlite`, já vem no Node), em `server/data/chuva.db`, criado na pr
 
 | Tabela | Guarda |
 |---|---|
-| `reports` | relatos de alagamento, inclusive os que já saíram do mapa (com o identificador aleatório do aparelho e, nos votos, um resumo da rede feito com chave; o IP não é gravado) |
+| `reports` | relatos de alagamento, inclusive os que já saíram do mapa (o identificador do aparelho e os votos são apagados quando o relato sai do mapa; o IP nunca é gravado) |
 | `readings` | chuva medida por estação e horário |
 | `forecasts` | chance e milímetros previstos antes de cada hora começar |
 

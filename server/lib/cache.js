@@ -1,9 +1,13 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
+const RETRY_MS = 30_000;
+const MAX = 2000; // buscas e rotas criam uma chave por pedido: passou disso, sai a mais antiga
+
 /**
  * Cache em memória com "stale-if-error": se a fonte falhar, devolve o último dado bom
  * marcado como desatualizado, com a mensagem de erro. Requisições simultâneas
  * para a mesma chave compartilham a mesma promessa.
+ * Fonte que acabou de falhar descansa RETRY_MS: com dado antigo em mãos, ninguém espera o tempo esgotar a cada pedido.
  * `file` + `keep(chave)`: guarda essas chaves em disco, para reiniciar sem gastar o limite das fontes.
  */
 export function createCache(now = () => Date.now(), { file = null, keep = () => false } = {}) {
@@ -19,16 +23,22 @@ export function createCache(now = () => Date.now(), { file = null, keep = () => 
   async function get(key, ttlMs, loader) {
     const hit = store.get(key);
     if (hit && hit.expiresAt > now()) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: false, error: null };
+    if (hit?.failed && now() - hit.failed.at < RETRY_MS) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true, error: hit.failed.error };
     if (inflight.has(key)) return inflight.get(key);
     const p = (async () => {
       try {
         const data = await loader();
         const fetchedAt = now();
+        store.delete(key); // volta para o fim da fila
         store.set(key, { data, fetchedAt, expiresAt: fetchedAt + ttlMs });
+        if (store.size > MAX) store.delete(store.keys().next().value);
         if (file && keep(key)) save();
         return { data, fetchedAt, stale: false, error: null };
       } catch (e) {
-        if (hit) return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true, error: e.message };
+        if (hit) {
+          hit.failed = { at: now(), error: e.message };
+          return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true, error: e.message };
+        }
         return { data: null, fetchedAt: null, stale: true, error: e.message };
       } finally {
         inflight.delete(key);
@@ -38,6 +48,5 @@ export function createCache(now = () => Date.now(), { file = null, keep = () => 
     return p;
   }
 
-  const invalidate = (key) => store.delete(key);
-  return { get, invalidate };
+  return { get };
 }

@@ -61,6 +61,18 @@ test('cache devolve dado antigo quando a fonte falha', async () => {
   assert.equal(b.data, 'v1');
   assert.equal(b.stale, true);
   assert.match(b.error, /caiu/);
+  let tries = 0;
+  const again = () => c.get('k', 10, async () => { tries++; return 'v2'; });
+  t = 25_000; assert.deepEqual([(await again()).data, tries], ['v1', 0]); // descansando: responde na hora, ainda marcado como antigo
+  t = 31_000; assert.deepEqual([(await again()).data, tries], ['v2', 1]);
+});
+
+test('cache não cresce sem limite', async () => {
+  const c = createCache(() => 0);
+  let loads = 0;
+  for (let i = 0; i <= 2000; i++) await c.get(`k${i}`, 10, async () => i);
+  await c.get('k2000', 10, async () => loads++); await c.get('k0', 10, async () => loads++);
+  assert.equal(loads, 1);
 });
 
 test('grade de chuva: malha cobre o bbox e resume a janela', async () => {

@@ -81,6 +81,7 @@ export function createReportStore({ db = null, ttlMs, now = () => Date.now() }) 
       const t = now();
       const gone = items.filter((r) => r.expiresAt <= t).map((r) => r.id);
       if (gone.length) items = items.filter((r) => r.expiresAt > t);
+      db?.forget(t);
       return gone;
     },
   };

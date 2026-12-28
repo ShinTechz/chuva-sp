@@ -24,6 +24,7 @@ export function openDb(file = ':memory:') {
   db.exec(SCHEMA);
   const q = {
     putReport: db.prepare('INSERT OR REPLACE INTO reports VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'),
+    forget: db.prepare("UPDATE reports SET device = NULL, voters = '{}' WHERE device IS NOT NULL AND (removed = 1 OR expires_at <= ?)"),
     openReports: db.prepare('SELECT * FROM reports WHERE removed = 0 AND expires_at > ?'),
     putReading: db.prepare('INSERT OR IGNORE INTO readings VALUES (?,?,?,?)'),
     putForecast: db.prepare('INSERT OR REPLACE INTO forecasts VALUES (?,?,?,?,?)'),
@@ -43,6 +44,8 @@ export function openDb(file = ':memory:') {
     saveReport(r, removed = false) {
       q.putReport.run(r.id, r.region, r.lat, r.lon, r.rain, r.water, r.createdAt, r.expiresAt, r.still, r.gone, r.device, JSON.stringify(r.voters || {}), removed ? 1 : 0);
     },
+    /** Relato encerrado fica no histórico, mas sem nada que ligue a quem enviou ou votou. */
+    forget: (now) => q.forget.run(now).changes,
     openReports: (now) => q.openReports.all(now).map((r) => ({ id: r.id, region: r.region, lat: r.lat, lon: r.lon, rain: r.rain, water: r.water, createdAt: r.created_at, expiresAt: r.expires_at, still: r.still, gone: r.gone, device: r.device, voters: JSON.parse(r.voters) })),
     saveReadings(region, stations) {
       for (const s of stations) {

@@ -18,7 +18,8 @@ export default defineConfig({
   plugins: [react()],
   customLogger: logger,
   server: {
-    port: 5173,
+    port: 5174, // o portfólio usa a 5173
+    strictPort: true,
     proxy: {
       '/api': API,
       '/ws': { target: API.replace('http', 'ws'), ws: true },
