@@ -1,0 +1,163 @@
+# Chuva SP
+
+Previsão de chuva por horário, pontos de alagamento e rotas que desviam deles. Cobre os 645 municípios do estado de São Paulo. Começou por Santos, que continua com curadoria própria (a pasta manteve o nome).
+
+> Foco em chuva, não em trânsito. A pessoa diz para onde vai e em que período do dia, e o app responde três perguntas: vai chover? onde costuma alagar no caminho? existe um desvio que não custe uma volta enorme?
+
+## O que faz
+
+- **Estado de SP inteiro**: abre na cidade da pessoa (com permissão de localização) ou na última usada; "Trocar cidade" busca entre os 645 municípios. A rota pode ir de uma cidade a outra.
+- **Avisos do INMET**: aviso oficial de chuva, tempestade ou onda de calor para a cidade, em vigor ou que começa em até 48 h.
+- **Localização que não inventa**: usa a leitura do aparelho só quando a margem é de até 150 m. Se for pior (computador sem GPS nem Wi-Fi), pede para marcar "onde você está" uma vez e lembra neste aparelho.
+- **Zonas no mapa, como na TV**: faixas de chuva prevista (fraca, moderada, forte, pela classificação da OMM) e de calor (27°, 32°, 41° de sensação) no estado todo e em detalhe na cidade. Onde há as duas, aparece a mais grave; o toque mostra ambas. A sensação ou a chuva de cada ponto vem escrita no mapa. Áreas de risco com o contorno oficial: cinza sem chuva forte, âmbar com 10 mm em 1 h medidos ou previstos, azul com relato.
+- **Topo com a idade do dado**: "Sem chuva, atualizado há 9 min (14:20)", com a hora da medição. Conta só leituras de até 20 min (mais as que mediram chuva) e mostra a idade da mais antiga delas. Não é ao vivo: as estações medem a cada 10 min.
+- **Resposta das próximas 24 h**: o que atrapalha (calor ou chuva), e até quando (`src/lib/outlook.js`). Usa o ponto da malha mais perto da pessoa, ou o centro da cidade; em cima, o que o pluviômetro mais perto mediu.
+- **Régua de chuva por hora** no destino da rota: para Agora (próximas 3 h) ou o resto do dia, com Hoje e Amanhã em abas separadas; só aparece quando há chuva prevista, com a maré embaixo de cada hora nas cidades do litoral.
+- **Até 3 rotas para comparar**: escolha por setas, cartão, linha ou balão no mapa; cada uma mostra tempo, chuva, lugares com registro de alagamento (em alerta ou não) e cidades sem dados. Liga e desliga em Configurações.
+- **"Para onde?" e o porquê da rota**: compara a mais rápida, até duas alternativas e um desvio dos pontos de risco, pesando tempo, chuva e alagamento. Primeiro foge de rua com relato de alagamento e de lugar que já alagou com chuva forte. Com 2 mm/h ou mais, ou chance de 60%, cada registro evitado vale até 5 min de desvio (máximo 12). Sem isso, vale o tempo. O motivo aparece em uma frase. Mostra os minutos sob chuva saindo agora ou em até 3 horas. O desvio só é oferecido se o acréscimo for razoável (até +50% ou +12 min).
+- **Relatos com voto**: "Ainda está" renova o prazo; "Já passou" tira do mapa com 2 votos de vantagem ou se vier de quem criou.
+- **Casa, Trabalho e lugares salvos** no próprio aparelho, sem conta.
+- **Tema claro e escuro** com a mesma paleta (Rich Azure, Soft Teal, Pale Teal e branco); mobile com folha arrastável, desktop com painel lateral.
+- **Previsto x choveu**: para cada hora, o que o app previa antes de ela começar e o que os pluviômetros da cidade mediram. Sai do banco, e só acumula enquanto o servidor está ligado.
+- **Medições de chuva e rios**: onde choveu na última hora, ranking dos pluviômetros, rios com cota oficial de transbordamento e relatos, na cidade ou no estado. Cada linha mostra a hora em que a estação mediu. As medições chegam pelo WebSocket quando mudam.
+- **Aviso de chuva apertando**: quando a chuva medida sobe de classe a até 5 km da pessoa ou 2 km da rota aberta, com milímetros, estação, distância e hora. A conta é feita no aparelho; a posição não vai para o servidor.
+- **Listas recolhíveis** ("Onde alaga", "Medições de chuva e rios") fechadas por padrão, e um **menu lateral de Configurações** com tema, camadas e cores do mapa, comparação de rotas, lugares salvos e recentes. As fontes ficam em "Dados e sobre".
+- **Comércios e serviços no mapa** a partir do zoom de bairro, com um ícone por tipo e liga e desliga. Só entram os editados no OpenStreetMap nos últimos 12 meses (escolas, parques e afins entram sempre). Edição recente não garante que a loja ainda existe: correções à mão ficam em `server/regions/place-fixes.json`.
+- **Busca perto primeiro**: ordena pela posição da pessoa (arredondada a ~1 km antes de sair para o Photon) ou pelo centro da cidade, e mostra a distância.
+- **Histórico por rua só com fonte**: em Santos, cada ponto mostra as notícias e o link; nas outras cidades, o órgão e o ano do registro. Cidade sem registro aberto diz isso na tela, o app não inventa ponto.
+- **Relatos em tempo real** via WebSocket: qualquer pessoa marca se chove e o nível da água; aparece para todos na hora e some em 3 h. Limite por dispositivo contra spam.
+- **Fonte e horário visíveis** para cada dado, com aviso quando a fonte falha e o app mostra o último dado válido.
+
+## Como rodar (Windows)
+
+Requisitos: Node.js 22.13 ou mais novo (testado com 24.21).
+
+```powershell
+cd chuva-santos
+npm install
+npm run dev
+```
+
+Abra http://localhost:5173. O comando sobe a API (porta 8787) e o front (porta 5173) juntos; `Ctrl+C` encerra os dois.
+
+Outros comandos:
+
+| Comando | O que faz |
+|---|---|
+| `npm test` | 76 testes (resposta das 24 h, valores do mapa, municípios, avisos, localização, risco, zonas, calor, período Agora, grade de chuva, medições e idade da leitura, cotas dos rios, banco de dados, aviso de chuva, ruas dos pontos, CEMADEN, cache, relatos e votos, rotas) |
+| `npm run build` e depois `npm start` | Versão de produção num processo só, em http://localhost:8787 |
+| `npm run bake:state` | Regera os municípios (IBGE) e os pontos oficiais de alagamento (SGB e GeoSampa). Leva alguns minutos |
+| `npm run bake` | Regera a posição aproximada dos pluviômetros do estado (Nominatim, 1 req/s). Rodar depois do anterior |
+| `npm run bake:lines` | Regera o trecho de rua pintado em cada ponto de alagamento (blocos OSM, zoom 14) |
+| `npm run bake:rivers` | Regera as cotas oficiais dos rios (SP Águas) e tira as que não combinam com 30 dias de nível medido. Leva alguns minutos |
+| `npm run bake:news` | Coleta agora as ruas citadas como alagadas em jornais. O servidor já faz isso ao subir e uma vez por dia |
+
+Não precisa de chave de API nem `.env`. Todas as fontes são abertas.
+
+## Banco de dados
+
+SQLite (`node:sqlite`, já vem no Node), em `server/data/chuva.db`, criado na primeira execução. Esquema e consultas em `server/db.js`.
+
+| Tabela | Guarda |
+|---|---|
+| `reports` | relatos de alagamento, inclusive os que já saíram do mapa (com o identificador aleatório do aparelho) |
+| `readings` | chuva medida por estação e horário |
+| `forecasts` | chance e milímetros previstos antes de cada hora começar |
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  subgraph Navegador
+    UI[React + MapLibre GL]
+  end
+  subgraph API Node local :8787
+    H[HTTP /api/*] --> C[Cache com stale-if-error]
+    W[WebSocket /ws]
+    R[Motor de risco]
+    S[Relatos + limite por dispositivo]
+  end
+  UI -- REST --> H
+  UI <-- eventos --> W
+  C --> OM[Open-Meteo previsão]
+  C --> MAR[Open-Meteo Marine maré]
+  C --> CEM[CEMADEN e SP Águas: pluviômetros e rios]
+  C --> GR[Open-Meteo grade de chuva]
+  H --> PH[Photon busca de endereço]
+  H --> VH[Valhalla rotas]
+  UI --> OFM[OpenFreeMap tiles OSM]
+  R --> H
+  S --> W
+```
+
+Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
+## Fontes de dados
+
+| Dado | Fonte | Tipo | Atualização no app |
+|---|---|---|---|
+| Previsão por hora (até 5 zonas por cidade) | Open-Meteo | previsão | cache 30 min |
+| Nível do mar / maré | Open-Meteo Marine | previsão de modelo | cache 60 min |
+| Chuva medida | CEMADEN e SIBH do SP Águas (SP Águas, SABESP, SAISP e ANA): mais de 800 estações transmitindo no estado | medido, a cada 10 min (parte de hora em hora) | consulta a cada 2 min, só com alguém no app |
+| Nível dos rios | SIBH do SP Águas, com a cota oficial de transbordamento | medido | consulta a cada 2 min |
+| Zonas de chuva e calor | Open-Meteo, 242 pontos no estado e 7 x 5 na cidade | previsão, interpolada | cache 60 min |
+| Temperatura e vento | Open-Meteo (`current`) | modelo, hora atual | cache 30 min |
+| Pontos de alagamento | SGB (setores de risco), GeoSampa (ocorrências na capital) e, em Santos, notícias e Decreto 7.804/2017 | histórico | estático, `npm run bake:state` |
+| Avisos de tempo severo | INMET | aviso oficial | cache 10 min |
+| Contorno dos municípios | IBGE | — | estático |
+| Relatos | Usuários do app | colaborativo | tempo real |
+| Mapa base | OpenFreeMap (OpenStreetMap) | — | — |
+| Rotas | Valhalla público (FOSSGIS) | — | cache 5 min |
+| Busca de lugar e endereço, nome de ponto no mapa | Photon (Komoot), busca e reverso; Nominatim só quando a pessoa aperta Buscar, se o Photon cair | — | cache 24 h |
+| Áreas de inundação (41 cidades) | Instituto Geológico de SP, DataGEO | Ver termos do DataGEO | `npm run bake:ig` |
+| Ruas que alagaram desde 2024 | Dez jornais e prefeituras da região (busca aberta), com link e data em cada ponto | Citação de fatos, com link | Automática, uma vez por dia (`server/news.js`); os da Baixada conferidos à mão ficam em `regions/sp/noticias.json` |
+| Comércios e serviços | OpenStreetMap pelo Overpass, com a data da edição | — | cache 24 h |
+
+O que foi testado em cada fonte, formatos e o que ficou de fora estão em [docs/FONTES-DE-DADOS.md](docs/FONTES-DE-DADOS.md).
+
+## Estrutura
+
+```
+chuva-santos/
+├─ server/                 API Node (sem framework; só a lib "ws")
+│  ├─ index.js             rotas HTTP, WebSocket, atualização periódica
+│  ├─ config.js            TTLs, limites de relato e de desvio
+│  ├─ reports.js           validação, limite por dispositivo, expiração
+│  ├─ lib/                 cache, fetch com retry, geometria, motor de risco
+│  ├─ sources/             um arquivo por fonte externa
+│  ├─ regions/sp/          dados gerados do estado (municípios, pontos oficiais, estações)
+│  ├─ regions/santos/      curadoria de Santos, que tem prioridade sobre a gerada
+│  └─ tests/               node:test
+├─ src/                    front React
+│  ├─ map/                 estilo claro/escuro, paleta, ícones do mapa, ruas pintadas por risco
+│  ├─ components/          folha, busca, cards de rota, régua, legenda, relato, ícones próprios
+│  └─ lib/                 cliente da API, WebSocket com reconexão, lugares salvos, tema, formatação
+├─ scripts/                dev (sobe tudo), bake-state (municípios e pontos), bake-region (posição das estações), bake-streets (ruas dos pontos)
+└─ docs/                   arquitetura, fontes, decisões, roteiro de apresentação
+```
+
+## Limitações conhecidas
+
+- **Pontos de alagamento são históricos**, sem fonte aberta em tempo real. São 1.244 pontos oficiais em 92 municípios (801 na capital), 867 deles com contorno, mais os 10 de Santos; nos demais municípios só há previsão, pluviômetro, aviso e relato.
+- **Rota longa** considera também os pontos das cidades no meio do caminho, com a previsão da malha do estado (um ponto a cada ~30 km, mais grossa que a da cidade).
+- **"Alagado agora"** vem só de relatos de usuários. Pluviômetro a até 3 km com chuva forte (10 mm em 1 h) põe o ponto em alerta, mas não marca a rua como alagada.
+- **O app não calcula se uma rua vai alagar.** Alerta = lugar com registro de alagamento e chuva forte (10 mm em 1 h, classificação da OMM) medida ou prevista.
+- **Sem ônibus, metrô e trem**: a versão anterior usava velocidade, espera e preço digitados à mão. Volta quando houver horário de fonte aberta.
+- **Leitura de estação com relógio adiantado fica de fora**, porque não dá para dizer a idade dela.
+- **Busca depende do OpenStreetMap**: comércios que só existem no Google não aparecem, e o número da porta só é exato quando o OSM tem o endereço.
+- **Posição dos pluviômetros**: exata nas estações que o SP Águas publica; no resto do CEMADEN é aproximada pelo nome, e o mapa avisa. Estação sem posição não aparece.
+- **Maré é de modelo** (Open-Meteo Marine, grade de ~5 km), não a tábua oficial da Marinha. Serve para dizer quando a maré está alta, não o valor exato no cais.
+- **A previsão erra pancadas de verão**: na conferência com 196 pluviômetros ela não acertou nenhuma das 32 estações com 5 mm ou mais em 24 h (um dia só de amostra).
+- **Serviços públicos gratuitos** (Open-Meteo, Valhalla, Photon, OpenFreeMap) têm limite de uso; a previsão fica em `server/data/cache.json` para reiniciar sem gastar o limite. Para produção seria preciso hospedar os próprios ou contratar.
+- **Limite por dispositivo** usa um ID no `localStorage` + IP. Barra spam casual, não um ataque.
+- **Chuva pintada no mapa é só previsão**, interpolada. A medida aparece nos pluviômetros (camada própria) e no painel.
+- **Sem trânsito ao vivo**: não há fonte aberta de trânsito. A rota diz "se alagar, o trânsito para" com base nos pontos que cruza.
+- **Aviso no celular antes de sair** (Casa e Trabalho) ainda não existe: precisa do app hospedado em https.
+
+## Documentação
+
+- [Arquitetura](docs/ARQUITETURA.md)
+- [Fontes de dados](docs/FONTES-DE-DADOS.md)
+- [Decisões técnicas](docs/DECISOES.md)
+- [Roteiro de apresentação](docs/APRESENTACAO.md)
+- [Auditoria dos dados](docs/AUDITORIA-DADOS.md): o que é medido, previsão ou estimativa

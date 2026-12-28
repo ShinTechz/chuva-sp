@@ -1,0 +1,284 @@
+{
+ "sao-vicente": [
+  {
+   "id": "nt-sao-vicente-0",
+   "name": "Av. Augusto Severo",
+   "detail": "Perto da Rua Equador",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.40192,
+    -23.95037
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Boqnews",
+     "url": "https://www.boqnews.com/litoral/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista/",
+     "date": "2026-09-09",
+     "year": 2026
+    },
+    {
+     "source": "Tempo.com",
+     "url": "https://www.tempo.com/noticias/actualidade/chuva-na-baixada-santista-em-sp-passa-de-60-mm-em-12h-e-alaga-vias.html",
+     "date": "2026-09-09",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-1",
+   "name": "Av. Augusto Severo",
+   "detail": "Perto da Rua Machado de Assis",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.3928,
+    -23.95116
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Boqnews",
+     "url": "https://www.boqnews.com/litoral/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista/",
+     "date": "2026-09-09",
+     "year": 2026
+    },
+    {
+     "source": "Tempo.com",
+     "url": "https://www.tempo.com/noticias/actualidade/chuva-na-baixada-santista-em-sp-passa-de-60-mm-em-12h-e-alaga-vias.html",
+     "date": "2026-09-09",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-2",
+   "name": "Av. Augusto Severo",
+   "detail": "Perto da Rua Armando Vitório Bei",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.3935,
+    -23.95108
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "VTV News",
+     "url": "https://vtvnews.com.br/baixada-santista/baixada-santista-registra-alagamentos-apos-temporal-mj/",
+     "date": "2026-11-23",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-3",
+   "name": "Av. Augusto Severo",
+   "detail": "Perto da Rua Indaiatuba",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.39568,
+    -23.95093
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Santa Portal",
+     "url": "https://santaportal.com.br/ultimas-noticias/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista-2",
+     "date": "2026-01-19",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-4",
+   "name": "Av. Marechal Deodoro",
+   "detail": "Perto da Rua José Gonçalves da Mota Júnior",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.38007,
+    -23.96477
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Boqnews",
+     "url": "https://www.boqnews.com/litoral/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista/",
+     "date": "2026-09-09",
+     "year": 2026
+    },
+    {
+     "source": "Tempo.com",
+     "url": "https://www.tempo.com/noticias/actualidade/chuva-na-baixada-santista-em-sp-passa-de-60-mm-em-12h-e-alaga-vias.html",
+     "date": "2026-09-09",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-5",
+   "name": "Av. Marechal Deodoro",
+   "detail": "Perto da Rua Manoel Paiva",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.37778,
+    -23.9656
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Santa Portal",
+     "url": "https://santaportal.com.br/ultimas-noticias/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista-2",
+     "date": "2026-01-19",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-6",
+   "name": "Av. Capitão Luiz Antônio Pimenta",
+   "detail": "Perto da Rua do Estudante",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.39712,
+    -23.97199
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Boqnews",
+     "url": "https://www.boqnews.com/litoral/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista/",
+     "date": "2026-09-09",
+     "year": 2026
+    },
+    {
+     "source": "Tempo.com",
+     "url": "https://www.tempo.com/noticias/actualidade/chuva-na-baixada-santista-em-sp-passa-de-60-mm-em-12h-e-alaga-vias.html",
+     "date": "2026-09-09",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-7",
+   "name": "Av. Capitão Luiz Antônio Pimenta",
+   "detail": "Perto da Rua Líbano",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.3955,
+    -23.9719
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Santa Portal",
+     "url": "https://santaportal.com.br/ultimas-noticias/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista-2",
+     "date": "2026-01-19",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-8",
+   "name": "Viaduto Mário Covas",
+   "detail": "Sentido Vila Margarida",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.43116,
+    -23.92526
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Boqnews",
+     "url": "https://www.boqnews.com/litoral/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista/",
+     "date": "2026-09-09",
+     "year": 2026
+    },
+    {
+     "source": "Tempo.com",
+     "url": "https://www.tempo.com/noticias/actualidade/chuva-na-baixada-santista-em-sp-passa-de-60-mm-em-12h-e-alaga-vias.html",
+     "date": "2026-09-09",
+     "year": 2026
+    }
+   ]
+  },
+  {
+   "id": "nt-sao-vicente-9",
+   "name": "Rua Marechal Mascarenhas de Moraes",
+   "detail": "Interditada em set/2026, entre a Av. Rondon e a Rua Montese",
+   "neighborhood": "São Vicente",
+   "coords": [
+    -46.40053,
+    -23.9643
+   ],
+   "radiusM": 150,
+   "evidence": [
+    {
+     "source": "Boqnews",
+     "url": "https://www.boqnews.com/litoral/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista/",
+     "date": "2026-09-09",
+     "year": 2026
+    },
+    {
+     "source": "Tempo.com",
+     "url": "https://www.tempo.com/noticias/actualidade/chuva-na-baixada-santista-em-sp-passa-de-60-mm-em-12h-e-alaga-vias.html",
+     "date": "2026-09-09",
+     "year": 2026
+    },
+    {
+     "source": "Santa Portal",
+     "url": "https://santaportal.com.br/ultimas-noticias/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista-2",
+     "date": "2026-01-19",
+     "year": 2026
+    }
+   ]
+  }
+ ],
+ "cubatao": [
+  {
+   "id": "nt-cubatao-11",
+   "name": "Av. Tancredo Neves",
+   "detail": "Interditada em set/2026, sentido Casqueiro (posição aproximada)",
+   "neighborhood": "Cubatão",
+   "coords": [
+    -46.41519,
+    -23.91778
+   ],
+   "radiusM": 300,
+   "evidence": [
+    {
+     "source": "Boqnews",
+     "url": "https://www.boqnews.com/litoral/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista/",
+     "date": "2026-09-09",
+     "year": 2026
+    },
+    {
+     "source": "Tempo.com",
+     "url": "https://www.tempo.com/noticias/actualidade/chuva-na-baixada-santista-em-sp-passa-de-60-mm-em-12h-e-alaga-vias.html",
+     "date": "2026-09-09",
+     "year": 2026
+    }
+   ]
+  }
+ ],
+ "praia-grande": [
+  {
+   "id": "nt-praia-grande-13",
+   "name": "Av. Presidente Kennedy",
+   "detail": "No bairro Ocian (posição aproximada)",
+   "neighborhood": "Praia Grande",
+   "coords": [
+    -46.47736,
+    -24.02516
+   ],
+   "radiusM": 300,
+   "evidence": [
+    {
+     "source": "Santa Portal",
+     "url": "https://santaportal.com.br/ultimas-noticias/fortes-chuvas-causam-alagamentos-em-cidades-da-baixada-santista-2",
+     "date": "2026-01-19",
+     "year": 2026
+    }
+   ]
+  }
+ ]
+}

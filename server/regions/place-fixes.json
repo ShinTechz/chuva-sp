@@ -1,0 +1,4 @@
+[
+  { "match": "nagoya", "coords": [-46.32002, -23.96847], "saidAt": "2026-12-28", "now": { "name": "Pão de Açúcar Minuto", "kind": "mercado" } },
+  { "match": "extra", "coords": [-46.31893, -23.97094], "saidAt": "2026-12-28", "now": null }
+]

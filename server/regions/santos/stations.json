@@ -1,0 +1,290 @@
+{
+  "3645": {
+    "name": "Cota-200",
+    "coords": [
+      -46.4737,
+      -23.89176
+    ],
+    "precision": "aproximada",
+    "matched": "Cota 200, Cubatão, São Paulo, Região Sudeste, 11548-001, Brasil"
+  },
+  "3650": {
+    "name": "Morrinhos",
+    "coords": [
+      -46.25238,
+      -23.96208
+    ],
+    "precision": "aproximada",
+    "matched": "Morrinhos, Vicente de Carvalho, Guarujá, São Paulo, Região Sudeste, 11495-025, Brasil"
+  },
+  "3653": {
+    "name": "Pereque3",
+    "coords": [
+      -46.17009,
+      -23.9275
+    ],
+    "precision": "aproximada",
+    "matched": "Ilha do Perequê, Jardim Umuarama - Perequê, Guarujá, São Paulo, Região Sudeste, Brasil"
+  },
+  "3654": {
+    "name": "Pereque",
+    "coords": [
+      -46.17009,
+      -23.9275
+    ],
+    "precision": "aproximada",
+    "matched": "Ilha do Perequê, Jardim Umuarama - Perequê, Guarujá, São Paulo, Região Sudeste, Brasil"
+  },
+  "3655": {
+    "name": "Pereque2",
+    "coords": [
+      -46.17009,
+      -23.9275
+    ],
+    "precision": "aproximada",
+    "matched": "Ilha do Perequê, Jardim Umuarama - Perequê, Guarujá, São Paulo, Região Sudeste, Brasil"
+  },
+  "3840": {
+    "name": "Jardim Casqueiro",
+    "coords": [
+      -46.40637,
+      -23.92955
+    ],
+    "precision": "aproximada",
+    "matched": "Jardim Casqueiro, Cubatão, São Paulo, Região Sudeste, 11533-200, Brasil"
+  },
+  "3842": {
+    "name": "Vila Esperança",
+    "coords": [
+      -46.44805,
+      -23.9001
+    ],
+    "precision": "aproximada",
+    "matched": "Vila Esperança, Cubatão, São Paulo, Região Sudeste, 11540-200, Brasil"
+  },
+  "3846": {
+    "name": "Enseada",
+    "coords": [
+      -46.23111,
+      -23.98406
+    ],
+    "precision": "aproximada",
+    "matched": "Enseada, Guarujá, São Paulo, Região Sudeste, 11440-002, Brasil"
+  },
+  "3847": {
+    "name": "Santo Antonio",
+    "coords": [
+      -46.26776,
+      -23.98739
+    ],
+    "precision": "aproximada",
+    "matched": "Santo Antônio, Guarujá, São Paulo, Região Sudeste, 11432-390, Brasil"
+  },
+  "3849": {
+    "name": "Forte dos Andradas",
+    "coords": [
+      -46.28167,
+      -24.02993
+    ],
+    "precision": "aproximada",
+    "matched": "Forte dos Andradas, Rua Estrela do Mar, Guarujá, São Paulo, Região Sudeste, 11421-270, Bra"
+  },
+  "3886": {
+    "name": "Vila Mathias",
+    "coords": [
+      -46.32608,
+      -23.94665
+    ],
+    "precision": "aproximada",
+    "matched": "Vila Matias, Santos, São Paulo, Região Sudeste, Brasil"
+  },
+  "3887": {
+    "name": "Chico de Paula",
+    "coords": [
+      -46.36906,
+      -23.93306
+    ],
+    "precision": "aproximada",
+    "matched": "Chico de Paula, Santos, São Paulo, Região Sudeste, 11089-210, Brasil"
+  },
+  "3889": {
+    "name": "Ponta da Praia",
+    "coords": [
+      -46.30179,
+      -23.9862
+    ],
+    "precision": "aproximada",
+    "matched": "Ponta da Praia, Santos, São Paulo, Região Sudeste, Brasil"
+  },
+  "3890": {
+    "name": "Caruara",
+    "coords": [
+      -46.19024,
+      -23.88558
+    ],
+    "precision": "aproximada",
+    "matched": "Caruara, Santos, São Paulo, Região Sudeste, 11200-990, Brasil"
+  },
+  "3891": {
+    "name": "Estuario",
+    "coords": [
+      -46.29975,
+      -23.97277
+    ],
+    "precision": "aproximada",
+    "matched": "Estuário, Santos, São Paulo, Região Sudeste, Brasil"
+  },
+  "3892": {
+    "name": "Saboó",
+    "coords": [
+      -46.3513,
+      -23.93263
+    ],
+    "precision": "aproximada",
+    "matched": "Saboó, Santos, São Paulo, Região Sudeste, 11085-001, Brasil"
+  },
+  "3893": {
+    "name": "Nova Cintra",
+    "coords": [
+      -46.35009,
+      -23.94897
+    ],
+    "precision": "aproximada",
+    "matched": "Morro Nova Cintra, Santos, São Paulo, Região Sudeste, 11080-100, Brasil"
+  },
+  "3894": {
+    "name": "Morro de São Bento",
+    "coords": [
+      -46.33786,
+      -23.93463
+    ],
+    "precision": "aproximada",
+    "matched": "Morro São Bento, Sao Bento, Chinês, Santos, São Paulo, Região Sudeste, 11082-460, Brasil"
+  },
+  "3896": {
+    "name": "Bom retiro",
+    "coords": [
+      -46.37578,
+      -23.93689
+    ],
+    "precision": "aproximada",
+    "matched": "Bom Retiro, Ilhéu Alto, Santos, São Paulo, Região Sudeste, Brasil"
+  },
+  "3897": {
+    "name": "Vila Margarida",
+    "coords": [
+      -46.40183,
+      -23.96727
+    ],
+    "precision": "aproximada",
+    "matched": "UBS/USAFA Vila Margarida, Rua Polydoro de Oliveira Bittencourt, Parque Bitaru, São Vicente"
+  },
+  "3898": {
+    "name": "Jardim Rio Branco",
+    "coords": [
+      -46.47231,
+      -23.98054
+    ],
+    "precision": "aproximada",
+    "matched": "Jardim Rio Branco, São Vicente, São Paulo, Região Sudeste, 11347-150, Brasil"
+  },
+  "4166": {
+    "name": "Vila Santo Antonio",
+    "coords": [
+      -46.25219,
+      -23.9769
+    ],
+    "precision": "aproximada",
+    "matched": "Vila Jardim das Flores, Cachoeira, Guarujá, São Paulo, Região Sudeste, Brasil"
+  },
+  "4167": {
+    "name": "Cachoeira",
+    "coords": [
+      -46.26365,
+      -23.97939
+    ],
+    "precision": "aproximada",
+    "matched": "Cachoeira, Guarujá, São Paulo, Região Sudeste, 11435-000, Brasil"
+  },
+  "9895": {
+    "name": "Vila Baiana",
+    "coords": [
+      -46.23584,
+      -23.97454
+    ],
+    "precision": "aproximada",
+    "matched": "Vila Baiana, Jardim Vitória, Guarujá, São Paulo, Região Sudeste, 11440-310, Brasil"
+  },
+  "9900": {
+    "name": "HUVET - Morro Marapé",
+    "coords": [
+      -46.3561,
+      -23.95341
+    ],
+    "precision": "aproximada",
+    "matched": "Morro do Marapé, Santos, São Paulo, Região Sudeste, 11080-300, Brasil"
+  },
+  "9901": {
+    "name": "Seminário - Morro Nova Cintra",
+    "coords": [
+      -46.35009,
+      -23.94897
+    ],
+    "precision": "aproximada",
+    "matched": "Morro Nova Cintra, Santos, São Paulo, Região Sudeste, 11080-100, Brasil"
+  },
+  "9903": {
+    "name": "Sabesp - Morro São Bento",
+    "coords": [
+      -46.34178,
+      -23.93534
+    ],
+    "precision": "aproximada",
+    "matched": "Morro São Bento, Santos, São Paulo, Região Sudeste, 11082-160, Brasil"
+  },
+  "9906": {
+    "name": "Caminho - Monte Serrat",
+    "coords": [
+      -46.33051,
+      -23.93969
+    ],
+    "precision": "aproximada",
+    "matched": "Monte Serrat, Santos, São Paulo, Região Sudeste, 11013-210, Brasil"
+  },
+  "9907": {
+    "name": "Morro Itararé",
+    "coords": [
+      -46.36247,
+      -23.96467
+    ],
+    "precision": "aproximada",
+    "matched": "Morro Itararé, São Vicente, São Paulo, Região Sudeste, 11380-580, Brasil"
+  },
+  "9911": {
+    "name": "Morro Barbosas",
+    "coords": [
+      -46.38882,
+      -23.973
+    ],
+    "precision": "aproximada",
+    "matched": "Morro dos Barbosas, São Vicente, São Paulo, Região Sudeste, 11310-090, Brasil"
+  },
+  "9928": {
+    "name": "Sabesp - Morro José Menino",
+    "coords": [
+      -46.35669,
+      -23.96335
+    ],
+    "precision": "aproximada",
+    "matched": "Morro José Menino, Santos, São Paulo, Região Sudeste, 11065-710, Brasil"
+  },
+  "14411": {
+    "name": "Paranapuã",
+    "coords": [
+      -46.38266,
+      -23.98391
+    ],
+    "precision": "aproximada",
+    "matched": "Aldeia do Paranapuã, São Vicente, Vicente de Carvalho, São Paulo, Região Sudeste, 11325-05"
+  }
+}
