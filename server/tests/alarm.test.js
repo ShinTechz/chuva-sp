@@ -28,4 +28,6 @@ test('endereço do PC digitado de qualquer jeito', () => {
   assert.equal(tidyServer('http://192.168.0.10:9000/'), 'http://192.168.0.10:9000');
   assert.equal(tidyServer('https://chuva.exemplo.com'), 'https://chuva.exemplo.com');
   assert.equal(tidyServer('meu pc'), null);
+  assert.equal(tidyServer('http://chuva.exemplo.com'), null); // http na internet mostraria casa e trabalho no caminho
+  assert.equal(tidyServer('10.exemplo.com'), null);
 });

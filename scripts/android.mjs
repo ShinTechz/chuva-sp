@@ -9,5 +9,5 @@ console.log(`[android] endereço do PC: ${server || 'não achei; digite no app'}
 const run = (command, cwd = '.') => execSync(command, { cwd, stdio: 'inherit', env: { ...process.env, VITE_SERVER: server } });
 run('npx vite build');
 run('npx cap sync android');
-run(process.platform === 'win32' ? 'gradlew.bat assembleDebug' : './gradlew assembleDebug', 'android');
+run(process.platform === 'win32' ? '.\\gradlew.bat assembleDebug' : './gradlew assembleDebug', 'android');
 console.log('[android] pronto: android/app/build/outputs/apk/debug/app-debug.apk');

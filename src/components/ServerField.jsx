@@ -15,7 +15,7 @@ export default function ServerField() {
     <form className="field" onSubmit={save}>
       <label htmlFor="server">Endereço do PC</label>
       <input id="server" inputMode="url" autoComplete="off" placeholder="192.168.0.10" value={text} aria-invalid={bad} onChange={(e) => { setText(e.target.value); setBad(false); }} />
-      {bad && <p className="note note--error" role="alert">Digite só o endereço, como 192.168.0.10.</p>}
+      {bad && <p className="note note--error" role="alert">Digite o endereço do PC na rede, como 192.168.0.10. Fora de casa, só https.</p>}
       <p className="fine">O celular e o PC precisam estar na mesma rede Wi-Fi.</p>
       <button type="submit" className="btn btn--soft">Conectar</button>
     </form>
