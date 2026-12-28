@@ -1,0 +1,48 @@
+import { conditions, loadGrid, loadStateGauges, loadStateGrid, midwayHazards } from './conditions.js';
+import { config } from './config.js';
+import { nowLocalIn, periodWindow, reportHazards } from './lib/risk.js';
+import { departures, exposure, worstExposure } from './lib/zones.js';
+import { cityAt, getRegion, pointsIn, state } from './regions/index.js';
+import { gaugesFor } from './sources/cemaden.js';
+import { describe, labelRoutes, nameHighways, planRoute, tradeOff } from './sources/routing.js';
+import { cache, reports as reportStore } from './store.js';
+
+/** Compara as rotas entre dois pontos do estado, com a chuva e os alagamentos do caminho. Devolve `{ error }` se o serviço de rotas não responder. */
+export async function planTrip({ from, to, mode, period }) {
+  const nowLocal = nowLocalIn(state.timezone);
+  const live = period === 'agora';
+  const cityIds = [...new Set([cityAt(from), cityAt(to)])];
+  const [conds, stateGrid, raw, ...grids] = await Promise.all([
+    Promise.all(cityIds.map((id) => conditions(getRegion(id), period))),
+    loadStateGrid(),
+    loadStateGauges(),
+    ...cityIds.map((id) => loadGrid(getRegion(id))),
+  ]);
+  const grid = [...grids.flatMap((g) => g.data || []), ...(stateGrid.data || [])];
+  const stations = raw.data ? gaugesFor(raw.data, state).stations.filter((s) => s.online && s.coords) : [];
+  // cidades no meio do caminho: pontos no retângulo entre as pontas, com folga
+  const pad = 0.05 + Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1])) * 0.25;
+  const box = [Math.min(from[0], to[0]) - pad, Math.min(from[1], to[1]) - pad, Math.max(from[0], to[0]) + pad, Math.max(from[1], to[1]) + pad];
+  const reports = reportStore.list();
+  const local = [...conds.flatMap((c) => c.hazards.filter((h) => h.kind !== 'relato')), ...midwayHazards(pointsIn(box, cityIds), grid, stations, reports, period, nowLocal)];
+  const hazards = [...local, ...reportHazards(reports, local)].filter((h) => h.status !== 'normal');
+  const starts = live ? [nowLocal] : periodWindow(grid[0]?.hours || [], period, nowLocal).hours.map((h) => h.time);
+  const start = starts[0] || nowLocal;
+  const ctx = { grid, gauges: stations, start, live };
+  const key = `route:${from}:${to}:${mode}:${start.slice(0, 13)}:${period}:${hazards.map((h) => h.id + h.status).join('|')}`;
+  const r = await cache.get(key, config.ttl.route, async () => {
+    const weigh = (x) => (live ? exposure(x, ctx) : worstExposure(x, ctx, starts));
+    const finish = ({ primary, alternative, routes, ...plan }) => { // eslint-disable-line no-unused-vars
+      const list = labelRoutes(routes.map(({ r: x, via }) => ({ via, ...describe(x, local) })));
+      const quiet = new Set(list.flatMap((x) => x.known));
+      return { ...plan, why: [...plan.why, ...tradeOff(list)], routes: list, quiet: local.filter((h) => h.status === 'normal' && quiet.has(h.id)) };
+    };
+    const plan = await planRoute({ from, to, mode, hazards, weigh, compare: true, points: local });
+    await nameHighways(plan.routes);
+    const best = plan.outcome === 'desvio' ? plan.alternative : plan.primary;
+    return { ...finish(plan), departures: live ? departures(best, ctx) : null };
+  });
+  if (!r.data) return { error: r.error };
+  const { quiet, ...data } = r.data;
+  return { ...data, hazards: [...hazards, ...quiet], period, computedAt: new Date(r.fetchedAt).toISOString() };
+}

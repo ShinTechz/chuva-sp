@@ -1,0 +1,118 @@
+import { config } from './config.js';
+import { nearestGridPoint } from './lib/geo.js';
+import { buildHazards, nowLocalIn, periodWindow } from './lib/risk.js';
+import { newsStatus } from './news.js';
+import { newsAt, riverLevels, state, stateOutline, statePoints } from './regions/index.js';
+import { gaugesFor, getStateGauges, normalizeStations } from './sources/cemaden.js';
+import { alertsFor, getAlerts } from './sources/inmet.js';
+import { getForecast, getTide } from './sources/openMeteo.js';
+import { cityHours, getRainGrid, summarizeGrid } from './sources/rainGrid.js';
+import { exactPositions, getLevels, getRain, rainStations, riverStations } from './sources/sibh.js';
+import { cache, reports as reportStore } from './store.js';
+
+// Junta as fontes (cada uma com seu cache) na situação de uma cidade.
+const meta = (name, url, r, extra = {}) => ({ name, url, fetchedAt: r.fetchedAt ? new Date(r.fetchedAt).toISOString() : null, stale: r.stale, error: r.error, ...extra });
+
+export const loadGrid = (region) => cache.get(`grid:${region.id}`, config.ttl.rainGrid, () => getRainGrid(region));
+export const loadStateGrid = () => cache.get('grid:sp', config.ttl.stateGrid, () => getRainGrid(state, statePoints, 2));
+/** Chuva medida no estado: CEMADEN mais as estações dos outros órgãos no SP Águas. Uma fonte fora do ar não derruba a outra. */
+export async function loadStateGauges() {
+  const [cemaden, h1, h24] = await Promise.all([
+    cache.get('gauges', config.ttl.live, () => getStateGauges()),
+    cache.get('sibh:1', config.ttl.live, () => getRain(1)),
+    cache.get('sibh:24', config.ttl.gaugesDay, () => getRain(24)),
+  ]);
+  const stale = state.cemaden.staleAfterMin;
+  const data = cemaden.data || h1.data ? [...(cemaden.data ? exactPositions(normalizeStations(cemaden.data, state), h1.data) : []), ...(h1.data ? rainStations(h1.data, h24.data, stale) : [])] : null;
+  return { data, cemaden, sibh: h1 };
+}
+export async function loadRivers() {
+  const r = await cache.get('rivers', config.ttl.live, getLevels);
+  return r.data ? riverStations(r.data, riverLevels, state.cemaden.staleAfterMin) : [];
+}
+
+export async function loadSources(region) {
+  const [forecast, tide, rawGauges, grid, alerts] = await Promise.all([
+    cache.get(`forecast:${region.id}`, config.ttl.forecast, () => getForecast(region)),
+    region.tide ? cache.get(`tide:${region.id}`, config.ttl.tide, () => getTide(region)) : { data: null, error: null },
+    loadStateGauges(),
+    loadGrid(region),
+    cache.get('alerts', config.ttl.alerts, getAlerts),
+  ]);
+  const gauges = { ...rawGauges, data: rawGauges.data && gaugesFor(rawGauges.data, region) };
+  return { forecast, tide, gauges, grid, alerts };
+}
+
+/** Zonas do mapa para o estado: chuva e calor previstos em cada ponto da malha. A chuva medida fica nos pluviômetros, sem misturar. */
+export async function zones(periodId) {
+  const grid = await loadStateGrid();
+  if (!grid.data) return null;
+  const w = periodWindow(grid.data[0].hours, periodId, nowLocalIn(state.timezone));
+  return { period: periodId, outline: stateOutline, points: summarizeGrid(grid.data, w.hours.map((h) => h.time)), fetchedAt: new Date(grid.fetchedAt).toISOString() };
+}
+
+/** Pontos com registro fora das cidades de saída e chegada, com o risco pela malha do estado. */
+export function midwayHazards(points, grid, stations, reports, periodId, nowLocal) {
+  const forecast = { zones: Object.fromEntries(points.map((p) => [p.id, nearestGridPoint(grid, p.coords)]).filter(([, g]) => g)) };
+  return buildHazards({ region: { floodPoints: points.map((p) => ({ ...p, zone: p.id })) }, forecast, gauges: { stations }, reports, periodId, nowLocal })
+    .filter((h) => h.kind !== 'relato');
+}
+
+/** Tempo agora (temperatura e vento) na zona da orla, ou na primeira zona com dado. */
+function weatherNow(region, forecast) {
+  const zones = forecast?.zones || {};
+  const z = zones.orla?.current?.temperature != null ? zones.orla : Object.values(zones).find((x) => x.current?.temperature != null);
+  if (!z) return null;
+  const c = z.current;
+  return { time: c.time, temperature: c.temperature, windKmh: c.windKmh, windDir: c.windDir, gustKmh: c.gustKmh, precipitation: c.precipitation };
+}
+
+/** Previsão da cidade; se ela falhar, a malha do estado cobre (mais grossa), para o risco não virar "nenhum" em silêncio. */
+async function forecastOr(region, forecast) {
+  if (forecast.data) return forecast;
+  const g = await loadStateGrid();
+  if (!g.data) return forecast;
+  const zones = Object.fromEntries(region.zones.map((z) => [z.id, { current: null, hours: nearestGridPoint(g.data, z.coords).hours }]));
+  return { ...forecast, fetchedAt: g.fetchedAt, data: { modelNote: 'malha do estado', zones } };
+}
+
+export async function conditions(region, periodId, at = region.center) {
+  const { forecast: own, tide, gauges, grid, alerts } = await loadSources(region);
+  const forecast = await forecastOr(region, own);
+  const nowLocal = nowLocalIn(region.timezone);
+  const reports = reportStore.list(region.id);
+  const hazards = buildHazards({ region, forecast: forecast.data, gauges: gauges.data, reports, periodId, nowLocal });
+  // janela do período por zona, já recortada (o front não repete a regra)
+  const windows = {};
+  for (const [zid, z] of Object.entries(forecast.data?.zones || {})) windows[zid] = periodWindow(z.hours, periodId, nowLocal);
+  const anyWindow = Object.values(windows)[0];
+  const rainGrid = grid.data && anyWindow ? summarizeGrid(grid.data, anyWindow.hours.map((h) => h.time)) : null;
+  // o ponto da malha mais perto da pessoa (ou do centro): o pior da região inteira trazia chuva da serra para a cidade
+  const spot = nearestGridPoint(grid.data || (await loadStateGrid()).data, at);
+  return {
+    region: region.id,
+    period: periodId,
+    nowLocal,
+    generatedAt: new Date().toISOString(),
+    forecast: forecast.data ? { modelNote: forecast.data.modelNote, current: Object.fromEntries(Object.entries(forecast.data.zones).map(([k, z]) => [k, z.current])) } : null,
+    windows,
+    rainGrid,
+    hourly: cityHours(spot && [spot], nowLocal),
+    tide: tide.data,
+    weather: weatherNow(region, forecast.data),
+    gauges: gauges.data,
+    hazards,
+    reports,
+    alerts: alertsFor(alerts.data, region.ibge, nowLocal),
+    sources: [
+      meta('Open-Meteo (previsão por hora)', 'https://open-meteo.com/', forecast, { kind: 'previsao' }),
+      ...(region.tide ? [meta('Open-Meteo Marine (nível do mar)', 'https://open-meteo.com/en/docs/marine-weather-api', tide, { kind: 'previsao' })] : []),
+      meta('Open-Meteo (grade de chuva no mapa)', 'https://open-meteo.com/', grid, { kind: 'previsao' }),
+      meta('CEMADEN (pluviômetros)', 'https://mapainterativo.cemaden.gov.br/', gauges.cemaden, { kind: 'medido' }),
+      meta('SP Águas (pluviômetros e nível dos rios)', 'https://cth.daee.sp.gov.br/sibh/', gauges.sibh, { kind: 'medido', note: 'Reúne SP Águas, SABESP, SAISP e ANA.' }),
+      meta('INMET (avisos oficiais)', 'https://avisos.inmet.gov.br/', alerts, { kind: 'aviso' }),
+      { name: 'Jornais e prefeituras (ruas que alagaram desde 2024)', url: null, fetchedAt: newsAt, stale: false, error: newsStatus.error, kind: 'historico', note: 'Coleta automática, uma vez por dia.' },
+      { name: 'Pontos históricos de alagamento', url: null, fetchedAt: null, stale: false, error: null, kind: 'historico', note: region.id === 'santos' ? 'Notícias e decreto municipal.' : region.id === 'sao-paulo' ? 'Ocorrências da Prefeitura (GeoSampa).' : region.floodPoints.length ? 'Setores de risco do Serviço Geológico do Brasil.' : 'Sem registro oficial aberto para esta cidade.' },
+    ],
+  };
+}
