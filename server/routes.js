@@ -199,7 +199,7 @@ const ROUTES = {
   // o app Android pergunta ao abrir se existe versão mais nova
   'GET /api/app': async ({ res }) => json(res, 200, { release: await appRelease() }),
 
-  'GET /api/health': ({ res }) => json(res, 200, { ok: true, clients: clients.size, uptimeS: Math.round(process.uptime()) }),
+  'GET /api/health': ({ res }) => json(res, 200, { ok: true, clients: clients.size, uptimeS: Math.round(process.uptime()), repo: process.env.RENDER_GIT_REPO_SLUG, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) }),
 };
 
 /** Responde um pedido de /api. */
