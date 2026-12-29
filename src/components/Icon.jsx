@@ -27,6 +27,7 @@ const P = {
   train: <><rect x="5.5" y="3" width="13" height="14" rx="4" fill={F} {...sw} /><path d="M5.5 10.5h13M8.5 17l-2 3.5M15.5 17l2 3.5" fill="none" {...sw} /><circle cx="9" cy="13.8" r="1.2" fill={L} /><circle cx="15" cy="13.8" r="1.2" fill={L} /></>,
   walk: <><circle cx="13" cy="4.8" r="2" fill={A} /><path d="M10.5 20l1.8-5.5-2.3-2.2.8-4 3 2.2 2.7.8M12.3 14.5l2.7 2 1 3.5M10.8 8.3l-2.8 1.4-1 3" fill="none" {...sw} /></>,
   swap: <path d="M7 4v15M7 4L4 7M7 4l3 3M17 20V5M17 20l-3-3M17 20l3-3" fill="none" {...sw} />,
+  download: <path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19.5h14" fill="none" stroke="var(--ic-line)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   back: <path d="M15 5l-7 7 7 7" fill="none" stroke={L} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />,
   close: <path d="M6 6l12 12M18 6L6 18" stroke={L} strokeWidth="2.2" strokeLinecap="round" />,
   locate: <><circle cx="12" cy="12" r="6.5" fill={F} {...sw} /><circle cx="12" cy="12" r="2.4" fill={A} /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" {...sw} /></>,

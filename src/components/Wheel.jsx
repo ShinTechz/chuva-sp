@@ -23,7 +23,7 @@ function Column({ label, count, value, onChange }) {
       const v = Math.round(el.scrollTop / ROW) % count;
       el.scrollTop = (count + v) * ROW; // volta para a cópia do meio: nunca acaba
       shown.current = v;
-      if (v !== value) onChange(v);
+      if (v !== value) { navigator.vibrate?.(8); onChange(v); }
     }, 120);
   };
   const onKey = (e) => {

@@ -17,7 +17,7 @@ function Choice({ label, value, options, onChange }) {
 }
 
 /** Configurações. Fontes e textos sobre o app ficam numa segunda página. <dialog> nativo = foco preso e Esc fecha. */
-export default function SettingsDrawer({ open, onClose, onAlarm, onState, theme, onTheme, prefs, onPrefs, places, onRemove, onAdd, onClearRecent, sources, live, here, onMoveHere, onForgetHere }) {
+export default function SettingsDrawer({ open, onClose, theme, onTheme, prefs, onPrefs, places, onRemove, onAdd, onClearRecent, sources, live, here, onMoveHere, onForgetHere }) {
   const ref = useRef(null);
   const title = useRef(null);
   const [about, setAbout] = useState(false);
@@ -44,6 +44,7 @@ export default function SettingsDrawer({ open, onClose, onAlarm, onState, theme,
         </div>
 
         {!about && <>
+        {!native && <a className="btn btn--primary btn--block" href="/baixar"><Icon name="download" size={20} />Baixar o app para Android</a>}
         <section className="drawer__sec" aria-labelledby="d-tema">
           <h3 id="d-tema" className="drawer__h">Aparência</h3>
           <Choice label="Aparência" value={theme} options={[['claro', 'sun', 'Claro'], ['escuro', 'moon', 'Escuro'], ['auto', 'gear', 'Auto']]} onChange={onTheme} />
@@ -53,19 +54,12 @@ export default function SettingsDrawer({ open, onClose, onAlarm, onState, theme,
           <h3 id="d-mapa" className="drawer__h">Mostrar no mapa</h3>
           <div>{LAYERS.map((l) => <Switch key={l.id} icon={l.icon} label={l.label} on={!!prefs.layers[l.id]} onChange={(on) => onPrefs({ layers: { ...prefs.layers, [l.id]: on } })} />)}</div>
           <ZoneKey />
-          <button type="button" className="btn btn--soft btn--block" onClick={onState}><Icon name="area" size={22} />Ver o estado todo</button>
         </section>
 
         <section className="drawer__sec" aria-labelledby="d-rotas">
           <h3 id="d-rotas" className="drawer__h">Rotas</h3>
           <Switch icon="swap" label="Comparar até 3 rotas" on={prefs.compare} onChange={(compare) => onPrefs({ compare })} />
           <p className="fine">Mostra os outros caminhos no mapa, com tempo, chuva e alagamento de cada um.</p>
-        </section>
-
-        <section className="drawer__sec" aria-labelledby="d-alarme">
-          <h3 id="d-alarme" className="drawer__h">Plano de viagem</h3>
-          <button type="button" className="btn btn--soft btn--block" onClick={onAlarm}><Icon name="clock" size={20} />{'Acordar mais cedo se chover'}</button>
-          {!native && <a className="btn btn--soft btn--block" href="/chuva-sp.apk" download>Baixar o app para Android</a>}
         </section>
 
         <section className="drawer__sec" aria-labelledby="d-aqui">

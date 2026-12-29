@@ -1,5 +1,6 @@
 {
   "appId": "br.app.chuvasp",
   "appName": "Chuva SP",
-  "webDir": "dist"
+  "webDir": "dist",
+  "backgroundColor": "#F3F8F8"
 }

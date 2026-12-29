@@ -22,7 +22,7 @@ export default function NavPanel({ nav }) {
       <section className="nav-top" aria-label="Próxima manobra">
         {now?.arrived ? <><Sign type={4} /><p><strong>Você chegou</strong><span>{trip.to.title}</span></p></>
           : busy ? <><Icon name="swap" size={44} className="is-turning" /><p role="status"><strong>Recalculando</strong><span>Você saiu da rota</span></p></>
-          : <><Sign type={step.type} /><p><strong>{now ? near(now.toNext) : 'Buscando o GPS'}</strong><span>{step.text}</span>{now?.away && <span>Você está fora do trajeto.</span>}</p></>}
+          : <><Sign type={step.type} /><p key={step.text}><strong>{now ? near(now.toNext) : 'Buscando o GPS'}</strong><span>{step.text}</span>{now?.away && <span>Você está fora do trajeto.</span>}</p></>}
       </section>
       {error && <p className="nav-error note note--error" role="alert">{error}</p>}
       <section className="nav-bottom" aria-label="Chegada">

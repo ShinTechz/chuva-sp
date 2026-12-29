@@ -59,15 +59,7 @@ export function RouteCards({ route, choice, onChoice, hazards, onCompare }) {
   const onKey = (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); go(choice + d, e.target); } };
   return (
     <div className="rcards">
-      {route.reason && <p className="rmsg rmsg--why"><Icon name="info" size={20} /><span>{route.reason}</span></p>}
       {msg && <p className={`rmsg rmsg--${route.outcome}`} role="status">{msg}</p>}
-      {routes.length > 1 && (
-        <div className="rstep">
-          <button type="button" className="icon-btn" onClick={() => go(choice - 1)} aria-label="Rota anterior"><Icon name="chevron" size={22} className="is-prev" /></button>
-          <span aria-live="polite">Rota {choice + 1} de {routes.length}</span>
-          <button type="button" className="icon-btn" onClick={() => go(choice + 1)} aria-label="Próxima rota"><Icon name="chevron" size={22} className="is-next" /></button>
-        </div>
-      )}
       <div role="radiogroup" aria-label="Escolha a rota" className="rcards__list" onKeyDown={onKey}>
         {routes.map((r, i) => (
           <button key={i} type="button" role="radio" aria-checked={choice === i} tabIndex={choice === i ? 0 : -1} className={`rcard ${choice === i ? 'is-on' : ''}`} onClick={() => onChoice(i)}>
@@ -78,6 +70,7 @@ export function RouteCards({ route, choice, onChoice, hazards, onCompare }) {
           </button>
         ))}
       </div>
+      {route.reason && <p className="rmsg rmsg--why"><Icon name="info" size={20} /><span>{route.reason}</span></p>}
       {route.hidden > 0 && <button type="button" className="btn btn--soft btn--block" onClick={onCompare}>Comparar com {route.hidden === 1 ? 'outra rota' : `outras ${route.hidden} rotas`}</button>}
       {routes[0].legs ? <p className="fine">O tempo conta a espera. Horários programados da ARTESP e da SPTrans, reunidos pelo <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">Transitous</a>: não mostram atraso nem o ônibus ao vivo. Nem todo lugar que alaga está registrado.</p> : <p className="fine">Tempo calculado pelo Valhalla com o OpenStreetMap, sem trânsito ao vivo. Chuva no caminho é previsão. Nem todo lugar que alaga está registrado.</p>}
     </div>

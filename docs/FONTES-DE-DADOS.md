@@ -37,6 +37,8 @@ Tudo abaixo foi testado de verdade em 16/12/2026, a partir do PC de desenvolvime
 - **IBGE**, malha dos 645 municípios: contorno simplificado, usado para saber em que cidade cai uma coordenada.
 - **SGB (Serviço Geológico do Brasil)**, setores de risco: filtrados os de inundação, enchente, enxurrada e alagamento, com o contorno simplificado. O levantamento tem anos diferentes por cidade (o ano aparece no ponto).
 - **GeoSampa** (Prefeitura de São Paulo, WFS): áreas de risco hidrológico com contorno (`risco_hidrologico`) e ocorrências de alagamento e inundação, agrupadas por proximidade. As ocorrências vêm sem nome de rua; o nome é o da rua mais próxima no Photon. Conferir a licença antes de publicar: terceiros a descrevem de formas diferentes.
+- **ARTESP**, [ocorrências em rodovias](https://dadosabertos.artesp.sp.gov.br/dataset/ocorrencias) (CC BY, base atualizada todo dia): alagamentos registrados pelas concessionárias desde 2020, com km e coordenada. `npm run bake:artesp` junta os da mesma rodovia a até 300 m e guarda os que alagaram em dois dias ou mais (699 trechos em 189 cidades em 29/12/2026). Só cobre rodovia concedida, por isso não conta como dado das ruas da cidade.
+- **CGE** (alagamentos ao vivo da capital): a página não informa licença nem oferece API, então não é usada. Não achei fonte aberta ao vivo.
 - **INMET** `apiprevmet3.inmet.gov.br/avisos/ativos`: avisos por município (código IBGE). O app mostra os de chuva, tempestade, granizo, vendaval, calor e afins.
 
 ### Pontos de alagamento de Santos

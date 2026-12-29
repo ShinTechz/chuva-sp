@@ -2,6 +2,7 @@
   "name": "chuva-santos",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Chuva e alagamento por horário e rota, com dados abertos. Estado de São Paulo, 645 municípios.",
   "type": "module",
   "engines": {
@@ -19,6 +20,7 @@
     "bake:state": "node scripts/bake-state.mjs",
     "bake:news": "node scripts/bake-news.mjs",
     "bake:ig": "node scripts/bake-ig.mjs",
+    "bake:artesp": "node scripts/bake-artesp.mjs",
     "bake:lines": "node scripts/bake-lines.mjs",
     "bake:rivers": "node scripts/bake-rivers.mjs",
     "lint": "oxlint",

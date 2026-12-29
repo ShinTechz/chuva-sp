@@ -6,6 +6,8 @@ import { native, serverUrl } from './server.js';
 
 // feito em Java, em android/app/src/main/java/br/app/chuvasp: quem acorda o celular é o Android, com a tela apagada e o app fechado
 const Alarm = registerPlugin('Alarm');
+const TRIP = 'chuva.plan'; // a viagem agendada: o Android guarda só o que precisa para tocar
+const saved = () => { try { const t = JSON.parse(localStorage.getItem(TRIP)); return t?.from && t.to && t.mode ? t : null; } catch { return null; } };
 
 /** Despertador do plano de viagem. No navegador só existe o teste, e ele depende da aba aberta. */
 export function useAlarm() {
@@ -23,9 +25,11 @@ export function useAlarm() {
 
   /** Calcula agora quanto a rota muda com chuva e marca. Devolve o que foi marcado. */
   const start = async (trip, test) => {
+    const { from, to, mode, wake } = trip;
     // finge a chuva para saber a diferença; de madrugada o celular refaz a conta com a previsão de verdade
     const rainy = await api(`${checkPath(trip, true)}&in=0`, { timeoutMs: 90_000 });
     const a = planAlarm(trip, rainy.minutes, test);
+    localStorage.setItem(TRIP, JSON.stringify({ from: { title: from.title, coords: from.coords }, to: { title: to.title, subtitle: to.subtitle, coords: to.coords }, mode, wake }));
     if (native) { await Alarm.set({ ...a, url: serverUrl() + a.path }); await refresh(); return a; }
     clearTimeout(timer.current);
     setStatus(a);
@@ -33,7 +37,7 @@ export function useAlarm() {
     return a;
   };
   return {
-    status, ringing, refresh,
+    status, ringing, refresh, saved,
     set: (trip) => start(trip, false),
     test: (trip) => start(trip, true),
     cancel: async () => { clearTimeout(timer.current); if (native) { await Alarm.cancel(); await refresh(); } else setStatus(null); },

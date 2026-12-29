@@ -5,7 +5,7 @@ import { haversine } from '../server/lib/geo.js';
 import { around, cut, sameStreet, streetsIn, tilesOf } from './streets.mjs';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../server/regions/${f}`, import.meta.url), 'utf8'));
-const points = [...read('santos/flood-points.json'), ...['alagamentos', 'noticias'].flatMap((f) => Object.values(read(`sp/${f}.json`)).flat())].filter((p) => !p.poly);
+const points = [...read('santos/flood-points.json'), ...['alagamentos', 'noticias', 'rodovias'].flatMap((f) => Object.values(read(`sp/${f}.json`)).flat())].filter((p) => !p.poly);
 const streets = await streetsIn(points.flatMap(({ coords: [x, y] }) => tilesOf([x - 0.003, y - 0.003, x + 0.003, y + 0.003])));
 const cells = new Map(); // só compara com ruas por perto
 const cell = ([x, y]) => `${Math.round(x * 200)}/${Math.round(y * 200)}`;

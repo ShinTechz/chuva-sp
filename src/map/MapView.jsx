@@ -193,13 +193,13 @@ export default function MapView({ region, theme, layers, hazards, rainGrid, gaug
     if (!map || !going) return;
     const loose = () => on.current.loose?.();
     map.on('dragstart', loose);
-    return () => { map.off('dragstart', loose); fitted.current = null; map.easeTo({ bearing: 0, duration: 0 }); };
+    return () => { map.off('dragstart', loose); fitted.current = null; map.easeTo({ bearing: 0, pitch: 0, duration: 0 }); };
   }, [going]);
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !nav?.now || !nav.follow) return;
     // a pessoa fica um pouco abaixo do meio: o que importa está à frente
-    map.easeTo({ center: nav.now.pos, bearing: nav.now.heading, zoom: Math.max(16.5, Math.min(map.getZoom(), 18)), offset: [0, 90], duration: reduced() ? 0 : 900, easing: (t) => t, essential: true });
+    map.easeTo({ center: nav.now.pos, bearing: nav.now.heading, pitch: 50, zoom: Math.max(16.5, Math.min(map.getZoom(), 18)), offset: [0, 90], duration: reduced() ? 0 : 900, easing: (t) => t, essential: true });
   }, [nav?.now, nav?.follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // escolher ponto no mapa

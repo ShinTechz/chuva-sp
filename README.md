@@ -13,8 +13,10 @@ Previsão de chuva por horário, pontos de alagamento e rotas que desviam deles.
 - **Topo com a idade do dado**: "Sem chuva, atualizado há 9 min (14:20)", com a hora da medição. Conta só leituras de até 20 min (mais as que mediram chuva) e mostra a idade da mais antiga delas. Não é ao vivo: as estações medem a cada 10 min.
 - **Resposta das próximas 24 h**: o que atrapalha (calor ou chuva), e até quando (`src/lib/outlook.js`). Usa o ponto da malha mais perto da pessoa, ou o centro da cidade; em cima, o que o pluviômetro mais perto mediu.
 - **Régua de chuva por hora** no destino da rota: para Agora (próximas 3 h) ou o resto do dia, com Hoje e Amanhã em abas separadas; só aparece quando há chuva prevista, com a maré embaixo de cada hora nas cidades do litoral.
-- **Até 3 rotas para comparar**: escolha por setas, cartão, linha ou balão no mapa; cada uma mostra tempo, chuva, lugares com registro de alagamento (em alerta ou não) e cidades sem dados. Liga e desliga em Configurações.
+- **Até 3 rotas para comparar**: escolha por cartão, linha ou balão no mapa; cada uma mostra tempo, chuva, lugares com registro de alagamento (em alerta ou não) e cidades sem dados. Liga e desliga em Configurações.
 - **"Para onde?" e o porquê da rota**: compara a mais rápida, até duas alternativas e um desvio dos pontos de risco, pesando tempo, chuva e alagamento. Primeiro foge de rua com relato de alagamento e de lugar que já alagou com chuva forte. Com 2 mm/h ou mais, ou chance de 60%, cada registro evitado vale até 5 min de desvio (máximo 12). Sem isso, vale o tempo. O motivo aparece em uma frase. Mostra os minutos sob chuva saindo agora ou em até 3 horas. O desvio só é oferecido se o acréscimo for razoável (até +50% ou +12 min).
+- **Seguir agora ou agendar**: com a rota escolhida, a mesma barra inicia o percurso guiado ou marca o despertador que adianta se a chuva alongar o caminho. A viagem marcada aparece na tela inicial.
+- **Rodovias que alagam**: trechos com alagamento em dois dias ou mais desde 2020, pelos registros da ARTESP (`npm run bake:artesp`).
 - **Relatos com voto**: "Ainda está" renova o prazo; "Já passou" tira do mapa com 2 votos de vantagem ou se vier de quem criou.
 - **Casa, Trabalho e lugares salvos** no próprio aparelho, sem conta.
 - **Tema claro e escuro** com a mesma paleta (Rich Azure, Soft Teal, Pale Teal e branco); mobile com folha arrastável, desktop com painel lateral.
@@ -33,6 +35,7 @@ Previsão de chuva por horário, pontos de alagamento e rotas que desviam deles.
 Requisitos: Node.js 22.13 ou mais novo (testado com 24.21).
 
 ```powershell
+git clone https://github.com/ShinTechz/chuva-santos.git
 cd chuva-santos
 npm install
 npm run dev
@@ -61,7 +64,7 @@ A mesma tela, dentro do Capacitor, mais o que um site não consegue fazer, em Ja
 
 **Plano de viagem (despertador)**
 
-1. A pessoa escolhe partida, destino, hora de acordar e transporte.
+1. A pessoa busca o destino, escolhe a rota, toca em "Agendar viagem" e gira a roleta até a hora de acordar.
 2. Desde 65 minutos antes, a cada 15, o celular chama `GET /api/alarm`, que calcula a rota com a chuva das 2 horas seguintes ao despertador.
 3. Se a melhor rota com chuva demora N minutos a mais que a mais rápida, ele toca N minutos antes (até 60). Sem resposta do servidor, usa a diferença calculada ao marcar.
 
@@ -74,7 +77,7 @@ npm run android                             # só monta
 npm run android -- --nova "O que mudou"     # versão nova: os celulares pedem para atualizar
 ```
 
-O APK sai em `release/`, e o servidor o publica em `/chuva-sp.apk`. Ao abrir, o app compara a versão com `release/app.json`. A atualização só instala se for assinada com a mesma chave (`~/.android/debug.keystore` do PC que montou): guarde uma cópia dela.
+O APK sai em `release/`, e o servidor o publica em `/chuva-sp.apk`, com a página de download em `/baixar`. Ao abrir, o app compara a versão com `release/app.json`. A atualização só instala se for assinada com a mesma chave (`~/.android/debug.keystore` do PC que montou): guarde uma cópia dela.
 
 Para testar com o servidor do PC: `VITE_SERVER=http://localhost:8787 npm run android` e `adb reverse tcp:8787 tcp:8787`.
 
@@ -173,7 +176,7 @@ chuva-santos/
 
 ## Limitações conhecidas
 
-- **Pontos de alagamento são históricos**, sem fonte aberta em tempo real. São 1.244 pontos oficiais em 92 municípios (801 na capital), 867 deles com contorno, mais os 10 de Santos; nos demais municípios só há previsão, pluviômetro, aviso e relato.
+- **Pontos de alagamento são históricos**, sem fonte aberta em tempo real. São 1.244 pontos oficiais em 92 municípios (801 na capital), 867 deles com contorno, mais os 10 de Santos e 699 trechos de rodovia da ARTESP; nos demais municípios só há previsão, pluviômetro, aviso e relato.
 - **Rota longa** considera também os pontos das cidades no meio do caminho, com a previsão da malha do estado (um ponto a cada ~30 km, mais grossa que a da cidade).
 - **"Alagado agora"** vem só de relatos de usuários. Pluviômetro a até 3 km com chuva forte (10 mm em 1 h) põe o ponto em alerta, mas não marca a rua como alagada.
 - **O app não calcula se uma rua vai alagar.** Alerta = lugar com registro de alagamento e chuva forte (10 mm em 1 h, classificação da OMM) medida ou prevista.
@@ -197,3 +200,7 @@ chuva-santos/
 - [Decisões técnicas](docs/DECISOES.md)
 - [Roteiro de apresentação](docs/APRESENTACAO.md)
 - [Auditoria dos dados](docs/AUDITORIA-DADOS.md): o que é medido, previsão ou estimativa
+
+## Licença
+
+Código sob [MIT](LICENSE). Os dados seguem a licença de cada fonte, listada em [docs/FONTES-DE-DADOS.md](docs/FONTES-DE-DADOS.md).

@@ -9,7 +9,7 @@ import WeatherCard from './WeatherCard.jsx';
 import { relTime, updated } from '../lib/format.js';
 
 /** Painel inicial: busca, lugares, tempo na cidade e o que já alagou. `conditions`, `measurements` e `summary` vêm de useConditions, useMeasurements e cityNow. */
-export default function HomePanel({ city, conditions, measurements, summary, places, chips, at, now, locNote, onCity, onSearch, onGo, onStart, onShow }) {
+export default function HomePanel({ city, conditions, measurements, summary, places, chips, at, now, locNote, planned, onCity, onSearch, onGo, onStart, onShow }) {
   const { cond, state, error, reload } = conditions;
   const { stations, rivers, live } = measurements;
   const { answer, measured, flooded, risky, online, near, inCity } = summary;
@@ -20,6 +20,7 @@ export default function HomePanel({ city, conditions, measurements, summary, pla
       <button type="button" className="city" onClick={() => onCity()} aria-haspopup="dialog"><Icon name="pin" size={22} /><span className="sr-only">Cidade: </span><strong>{city.name}</strong><span className="city__hint">Trocar cidade</span></button>
       <button type="button" className="where" onClick={() => onSearch()}><Icon name="search" /><span>Para onde?</span></button>
       {locNote}
+      {planned}
       <div className="places" role="list" aria-label="Lugares salvos">
         <button type="button" role="listitem" className="place" onClick={() => onGo('home')}><Icon name="home" size={24} /><span>Casa</span></button>
         <button type="button" role="listitem" className="place" onClick={() => onGo('work')}><Icon name="work" size={24} /><span>Trabalho</span></button>

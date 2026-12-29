@@ -1,108 +1,97 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
-import { TravelMode } from './RouteView.jsx';
-import SearchPanel from './SearchPanel.jsx';
 import Wheel from './Wheel.jsx';
 import { TEST_MIN } from '../lib/alarm.js';
 import { clock } from '../lib/format.js';
 import { native } from '../lib/server.js';
 
-const KEY = 'chuva.plan';
-const read = () => { try { return { wake: '06:00', mode: 'auto', ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return { wake: '06:00', mode: 'auto' }; } };
-const early = (n) => (n > 0 ? `${n} min` : null);
+const MODE = { auto: ['car', 'De carro'], transit: ['bus', 'De ônibus e metrô'], pedestrian: ['walk', 'A pé'] };
+const AUTOSTART = 'chuva.autostart';
 
 /** O que o Android ou o fabricante ainda segura. Só aparece o que falta liberar. */
 function Allow({ status, open }) {
+  // o celular não conta ao app se o início automático está ligado: vale o toque da pessoa, até um alarme falhar
+  const [auto, setAuto] = useState(() => !!localStorage.getItem(AUTOSTART));
   const todo = [
-    !status.battery && ['battery', 'Deixar rodar sem economia de bateria'],
-    status.fullScreen === false && ['fullScreen', 'Deixar acender a tela'],
-    status.autostart && ['autostart', 'Ligar o início automático do Chuva SP'],
-    status.xiaomi && ['lockScreen', 'Permitir "Mostrar na tela de bloqueio" e "Abrir janelas em segundo plano"'],
+    !status.battery && ['battery', 'Rodar sem economia de bateria'],
+    status.fullScreen === false && ['fullScreen', 'Acender a tela ao tocar'],
+    status.autostart && (!auto || status.missedAt) && ['autostart', 'Ligar o início automático'],
+    status.xiaomi && (!auto || status.missedAt) && ['lockScreen', 'Mostrar na tela de bloqueio e abrir em segundo plano'],
   ].filter(Boolean);
   if (!todo.length) return null;
+  const go = (what) => { if (what === 'autostart') { localStorage.setItem(AUTOSTART, '1'); setAuto(true); } open(what); };
   return (
-    <div className="note note--warn">
-      <p><strong>Para tocar com o app fechado</strong></p>
-      {todo.map(([what, text]) => <button key={what} type="button" className="btn btn--soft btn--block" onClick={() => open(what)}>{text}</button>)}
-      {status.autostart && <p className="fine">O celular não conta ao app se o início automático já está ligado, por isso esse botão continua aqui.</p>}
+    <div className="note note--warn allow">
+      <p><strong>Falta liberar para tocar com o app fechado</strong></p>
+      {todo.map(([what, text]) => <button key={what} type="button" className="btn btn--soft btn--block" onClick={() => go(what)}>{text}<Icon name="chevron" size={20} className="is-next" /></button>)}
     </div>
   );
 }
 
-/** Plano de viagem: de onde, para onde, como e a que horas acordar. O app adianta o despertador se a chuva mudar a rota. */
-export default function PlanDialog({ alarm, places, region, at, trip, onMyPlace, onRecent, onClose }) {
+/** Agendar viagem: a rota já foi escolhida, falta a hora de acordar. Com despertador ligado, mostra o que está marcado. */
+export default function PlanDialog({ alarm, trip, onClose }) {
   const ref = useRef(null);
-  const [form, setForm] = useState(() => ({ ...read(), ...(trip.from && trip.to && trip) }));
-  const [target, setTarget] = useState(null); // 'from' | 'to' enquanto escolhe um lugar
-  const [msg, setMsg] = useState(null); // { bad, text }
-  const [busy, setBusy] = useState('');
-  const { refresh } = alarm;
+  const [wake, setWake] = useState(trip.wake || '06:00');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState(false); // mudar a hora de um despertador ligado
+  const { refresh, status: s } = alarm;
   useLayoutEffect(() => { ref.current.showModal(); }, []); // antes dos efeitos da roleta: fechada, ela não tem altura para rolar
   useEffect(() => { refresh(); }, [refresh]);
 
-  const change = (part) => { setForm((f) => ({ ...f, ...part })); setMsg(null); };
-  const choose = (place) => { change({ [target]: { title: place.title, subtitle: place.subtitle, coords: place.coords } }); onRecent(place); setTarget(null); };
-  const useMine = async () => {
-    setBusy('Buscando sua localização…'); setTarget(null);
-    try { change({ from: await onMyPlace() }); } catch { setMsg({ bad: true, text: 'Não deu para saber sua posição exata. Digite o endereço de onde você sai.' }); } finally { setBusy(''); }
+  const run = async (what) => {
+    setBusy(true); setError('');
+    try { await what({ ...trip, wake }); setEdit(false); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
-  const run = async (what, done) => {
-    if (!form.from || !form.to) { setMsg({ bad: true, text: 'Escolha de onde você sai e para onde vai.' }); return; }
-    if (form.from.coords.join() === form.to.coords.join()) { setMsg({ bad: true, text: 'A partida e o destino são o mesmo lugar.' }); return; }
-    localStorage.setItem(KEY, JSON.stringify(form));
-    setBusy('Calculando a rota…'); setMsg(null);
-    try { setMsg({ text: done(await what(form)) }); } catch (e) { setMsg({ bad: true, text: e.message }); } finally { setBusy(''); }
-  };
-  const save = (e) => {
-    e.preventDefault();
-    if (native) run(alarm.set, (a) => (a.minutes ? `Toca às ${clock(a.wakeAt)}. Se chover, a melhor rota leva ${a.minutes} min a mais e ele toca às ${clock(a.wakeAt - a.minutes * 60_000)}.` : `Toca às ${clock(a.wakeAt)}. Pelo que sabemos hoje, a chuva não muda sua melhor rota; ele confere de novo antes de tocar.`));
-  };
-  const test = () => run(alarm.test, (a) => `Toca às ${clock(a.ringAt)}${early(a.minutes) ? `, ${a.minutes} min antes do horário de mentira` : ''}.${native ? ' Pode fechar o app e bloquear o celular.' : ' Deixe esta aba aberta.'}`);
-  const s = alarm.status;
+  const [icon, by] = MODE[trip.mode];
+  // o despertador ligado é de outra viagem: esta tela é para marcar a nova no lugar dele
+  const other = s?.wakeAt && s.place !== trip.to.title;
+  const done = s?.wakeAt && !edit && !other;
+  const early = s && Math.round((s.wakeAt - s.ringAt) / 60_000);
 
   return (
-    <dialog ref={ref} className="dialog" aria-labelledby="plan-title" onClose={onClose} onCancel={(e) => { if (target) { e.preventDefault(); setTarget(null); } }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      {target ? (
-        <div className="dialog__form dialog__form--tall">
-          <h2 id="plan-title" className="sr-only">Plano de viagem</h2>
-          <SearchPanel target={target} region={region} at={at} places={places} recents={places.recent} onChoose={choose} onBack={() => setTarget(null)} onLocate={target === 'from' ? useMine : null} />
+    <dialog ref={ref} className="dialog" aria-labelledby="plan-title" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="dialog__form">
+        <div className="dialog__top">
+          <h2 id="plan-title" className="dialog__title">{done ? (s.test ? 'Teste marcado' : 'Viagem agendada') : 'Agendar viagem'}</h2>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button>
         </div>
-      ) : (
-        <form className="dialog__form" onSubmit={save}>
-          <div className="dialog__top">
-            <h2 id="plan-title" className="dialog__title">Plano de viagem</h2>
-            <button type="button" className="icon-btn" onClick={onClose} aria-label="Fechar"><Icon name="close" size={20} /></button>
-          </div>
+        <p className="plan__trip"><Icon name={icon} size={24} /><span>{by}, de <b>{trip.from.title}</b> para <b>{trip.to.title}</b></span></p>
+        {s?.missedAt && <div className="note note--error" role="alert"><p><strong>O despertador das {clock(s.missedAt)} não tocou.</strong> O celular impediu o app de rodar fechado. Libere os itens abaixo e teste de novo.</p></div>}
 
-          {s?.missedAt && <div className="note note--error" role="alert"><p><strong>O despertador das {clock(s.missedAt)} não tocou.</strong> O celular impediu o app de rodar fechado. Libere os itens abaixo e teste de novo.</p></div>}
-          {s?.wakeAt && (
-            <div className="note" role="status">
-              <p><strong>{s.test ? `Teste: toca às ${clock(s.ringAt)}` : `Ligado: toca às ${clock(s.ringAt)}`}</strong><br />Rota para {s.place}{!s.test && s.ringAt < s.wakeAt ? `. Adiantado ${Math.round((s.wakeAt - s.ringAt) / 60_000)} min por causa da chuva` : ''}.</p>
-              <button type="button" className="btn btn--soft" onClick={() => alarm.cancel().then(() => setMsg({ text: 'Despertador desligado.' }))}>Desligar</button>
+        {done ? (
+          <>
+            <div className="plan__done" role="status">
+              <svg viewBox="0 0 52 52" width="64" height="64" aria-hidden="true"><circle cx="26" cy="26" r="24" pathLength="1" /><path d="M15 27l8 8 15-17" pathLength="1" /></svg>
+              <strong>{clock(s.ringAt)}</strong>
+              <p>{s.test ? (native ? 'Pode fechar o app e bloquear o celular.' : 'Deixe esta aba aberta.')
+                : early > 0 ? `Adiantado ${early} min por causa da chuva. O horário era ${clock(s.wakeAt)}.`
+                : s.minutes > 0 ? `Se chover, a melhor rota leva ${s.minutes} min a mais, e o despertador toca às ${clock(s.wakeAt - s.minutes * 60_000)}.`
+                : 'Antes de tocar, o app confere a chuva e adianta o despertador se a rota ficar mais longa.'}</p>
             </div>
-          )}
-
-          <div className="ends">
-            {[['from', 'dot', 'De onde você sai?'], ['to', 'pin', 'Para onde?']].map(([k, ic, empty]) => (
-              <button key={k} type="button" className={`route-head__field ${form[k] ? '' : 'is-empty'}`} onClick={() => setTarget(k)} aria-label={`${k === 'from' ? 'Partida' : 'Destino'}: ${form[k]?.title || 'escolher'}`}><Icon name={ic} size={20} /><span>{form[k]?.title || empty}</span></button>
-            ))}
-          </div>
-          <TravelMode mode={form.mode} onMode={(mode) => change({ mode })} />
-          <div>
-            <h3 className="plan__h">Acordar às</h3>
-            <Wheel label="Horário do despertador" value={form.wake} onChange={(wake) => change({ wake })} />
-          </div>
-          <p className="fine">Antes de tocar, o app confere a chuva das 2 horas seguintes. Se a melhor rota ficar mais longa, ele adianta o despertador pela diferença. Não conta o trânsito, porque não há dado aberto.</p>
-
-          {busy && <p className="note" role="status">{busy}</p>}
-          {msg && <p className={msg.bad ? 'note note--error' : 'note'} role={msg.bad ? 'alert' : 'status'}>{msg.text}</p>}
-          {native ? <button type="submit" className="btn btn--primary btn--block" disabled={!!busy}><Icon name="clock" size={20} />Ligar despertador</button> : <p className="note">O despertador toca no app do celular. Aqui dá para testar.</p>}
-          <button type="button" className={`btn btn--block ${native ? 'btn--soft' : 'btn--primary'}`} disabled={!!busy} onClick={test}>Testar: tocar em {TEST_MIN} min</button>
-          <p className="fine">O teste finge chuva forte no caminho.{native && s?.wakeAt && !s.test ? ' Ele troca o despertador ligado.' : ''}</p>
-          {native && s && <Allow status={s} open={alarm.openSettings} />}
-          {s?.last && <p className="fine">Último toque: {clock(s.last.at)}. {s.last.title}.</p>}
-        </form>
-      )}
+            {native && <Allow status={s} open={alarm.openSettings} />}
+            <button type="button" className="btn btn--primary btn--block" onClick={onClose}>Pronto</button>
+            <div className="field__pair">
+              {!s.test && <button type="button" className="btn btn--soft" onClick={() => setEdit(true)}>Mudar a hora</button>}
+              <button type="button" className="btn btn--soft" disabled={busy} onClick={() => run(alarm.cancel)}>Desligar</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <h3 className="plan__h">Que horas você quer acordar?</h3>
+              <Wheel label="Horário do despertador" value={wake} onChange={setWake} />
+            </div>
+            <p className="plan__rain"><Icon name="rain" size={24} /><span>Se a chuva deixar a rota mais longa, o despertador toca antes, pela diferença. O trânsito não entra na conta.</span></p>
+            {other && <p className="fine">Já existe um despertador para {s.place}. Ligar este troca um pelo outro.</p>}
+            {error && <p className="note note--error" role="alert">{error}</p>}
+            {native ? <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={() => run(alarm.set)}><Icon name="clock" size={20} />{busy ? 'Calculando a rota…' : `Acordar às ${wake}`}</button>
+              : <a className="btn btn--primary btn--block" href="/baixar">Baixar o app para agendar</a>}
+            <button type="button" className="link plan__test" disabled={busy} onClick={() => run(alarm.test)}>{busy ? 'Calculando a rota…' : `Testar: tocar em ${TEST_MIN} min com chuva de mentira`}</button>
+            {native && s?.missedAt && <Allow status={s} open={alarm.openSettings} />}
+          </>
+        )}
+      </div>
     </dialog>
   );
 }

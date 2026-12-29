@@ -9,14 +9,15 @@ const readJson = (f, fallback) => (existsSync(join(here, 'sp', f)) ? JSON.parse(
 
 // Os 645 municípios de SP (npm run bake:state). Cidade com curadoria própria (Santos) sobrescreve o que é gerado.
 const cities = readJson('municipios.json');
-// SGB e GeoSampa + Instituto Geológico + ruas da Baixada conferidas à mão. `line` = trecho de rua a pintar (npm run bake:lines)
+// SGB e GeoSampa + Instituto Geológico + ruas da Baixada conferidas à mão + rodovias da ARTESP. `line` = trecho de rua a pintar (npm run bake:lines)
 const built = new Map(); // cidades já montadas
 const lines = readJson('trechos.json', {});
 const withLine = (p) => (lines[p.id] ? { ...p, line: lines[p.id] } : p);
 const floodPoints = {};
-for (const f of ['alagamentos.json', 'ig-inundacao.json', 'noticias.json']) for (const [id, list] of Object.entries(readJson(f, {}))) (floodPoints[id] ||= []).push(...list.map(withLine));
-floodPoints[santos.id] = santos.floodPoints = santos.floodPoints.map(withLine);
+for (const f of ['alagamentos.json', 'ig-inundacao.json', 'noticias.json', 'rodovias.json']) for (const [id, list] of Object.entries(readJson(f, {}))) (floodPoints[id] ||= []).push(...list.map(withLine));
 const santosZone = (coords) => santos.zones.reduce((a, b) => (haversine(b.coords, coords) < haversine(a.coords, coords) ? b : a)).id;
+const santosRoads = (floodPoints[santos.id] || []).filter((p) => p.id.startsWith('art-')).map((p) => ({ ...p, zone: santosZone(p.coords) }));
+floodPoints[santos.id] = santos.floodPoints = [...santos.floodPoints.map(withLine), ...santosRoads];
 
 /** Data da última coleta de notícias, ou null. */
 export let newsAt = null;
@@ -59,8 +60,8 @@ export const statePoints = Array.from({ length: Math.ceil((N - S) / STEP) }, (_,
 /** Pontos com registro do estado todo dentro de um retângulo, menos os das cidades em `skip`. */
 export const pointsIn = (bbox, skip) => cities.filter((c) => !skip.includes(c.id)).flatMap((c) => curated[c.id]?.floodPoints || floodPoints[c.id] || []).filter((p) => inBbox(p.coords, bbox));
 
-/** Cidades sem nenhum lugar com registro: ali o silêncio do app não quer dizer rua seca. */
-export const hasFloodData = (id) => (curated[id]?.floodPoints || floodPoints[id] || []).length > 0;
+/** Cidades sem nenhum lugar com registro: ali o silêncio do app não quer dizer rua seca. Rodovia (ARTESP) não conta: nada diz das ruas. */
+export const hasFloodData = (id) => (curated[id]?.floodPoints || floodPoints[id] || []).some((p) => !p.id.startsWith('art-'));
 export const idOfIbge = (ibge) => cities.find((c) => c.ibge === Number(ibge))?.id;
 /** Cotas oficiais dos rios (npm run bake:rivers). */
 export const riverLevels = readJson('cotas.json', {});

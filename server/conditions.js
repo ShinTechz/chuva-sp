@@ -2,7 +2,7 @@ import { config } from './config.js';
 import { nearestGridPoint } from './lib/geo.js';
 import { buildHazards, nowLocalIn, periodWindow } from './lib/risk.js';
 import { newsStatus } from './news.js';
-import { newsAt, riverLevels, state, stateOutline, statePoints } from './regions/index.js';
+import { hasFloodData, newsAt, riverLevels, state, stateOutline, statePoints } from './regions/index.js';
 import { gaugesFor, getStateGauges, normalizeStations } from './sources/cemaden.js';
 import { alertsFor, getAlerts } from './sources/inmet.js';
 import { getForecast, getTide } from './sources/openMeteo.js';
@@ -112,7 +112,8 @@ export async function conditions(region, periodId, at = region.center) {
       meta('SP Águas (pluviômetros e nível dos rios)', 'https://cth.daee.sp.gov.br/sibh/', gauges.sibh, { kind: 'medido', note: 'Reúne SP Águas, SABESP, SAISP e ANA.' }),
       meta('INMET (avisos oficiais)', 'https://avisos.inmet.gov.br/', alerts, { kind: 'aviso' }),
       { name: 'Jornais e prefeituras (ruas que alagaram desde 2024)', url: null, fetchedAt: newsAt, stale: false, error: newsStatus.error, kind: 'historico', note: 'Coleta automática, uma vez por dia.' },
-      { name: 'Pontos históricos de alagamento', url: null, fetchedAt: null, stale: false, error: null, kind: 'historico', note: region.id === 'santos' ? 'Notícias e decreto municipal.' : region.id === 'sao-paulo' ? 'Ocorrências da Prefeitura (GeoSampa).' : region.floodPoints.length ? 'Setores de risco do Serviço Geológico do Brasil.' : 'Sem registro oficial aberto para esta cidade.' },
+      { name: 'ARTESP (rodovias que alagaram desde 2020)', url: 'https://dadosabertos.artesp.sp.gov.br/dataset/ocorrencias', fetchedAt: null, stale: false, error: null, kind: 'historico', note: 'Registros das concessionárias, licença CC BY. Entra o trecho que alagou em dois dias ou mais.' },
+      { name: 'Pontos históricos de alagamento', url: null, fetchedAt: null, stale: false, error: null, kind: 'historico', note: region.id === 'santos' ? 'Notícias e decreto municipal.' : region.id === 'sao-paulo' ? 'Ocorrências da Prefeitura (GeoSampa).' : hasFloodData(region.id) ? 'Setores de risco do Serviço Geológico do Brasil.' : 'Sem registro oficial aberto para esta cidade.' },
     ],
   };
 }
