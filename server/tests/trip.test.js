@@ -36,8 +36,8 @@ test('despertador: chuva de mentira é dita como mentira; sem previsão os minut
   const { wakeUp } = await import('../lib/wake.js');
   const a = [-46.36, -23.95], b = [-46.36, -23.97]; // longe do relato do teste de cima
   only(() => ({ body: { trip: { ...direct.body.trip, legs: [{ shape: encode([a, b]), maneuvers: [] }] } } }));
-  const fake = wakeUp(await planTrip({ from: a, to: b, mode: 'auto', period: 'agora', inMin: 40, fake: true }), true);
-  assert.equal(fake.minutes, 0); // só existe uma rota
+  const fake = wakeUp(await planTrip({ from: a, to: b, mode: 'auto', period: 'agora', inMin: 40, fake: true }), { test: true });
+  assert.equal(fake.minutes, Math.round(fake.base * (1 / 0.84 - 1))); // só existe uma rota: sobra o que se perde na chuva forte
   assert.match(fake.title, /^Teste: chuva/);
   assert.match(fake.text, /de mentira/);
   assert.doesNotMatch(fake.text, /medida|prevista/);

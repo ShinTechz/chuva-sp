@@ -23,6 +23,7 @@
     "bake:artesp": "node scripts/bake-artesp.mjs",
     "bake:lines": "node scripts/bake-lines.mjs",
     "bake:rivers": "node scripts/bake-rivers.mjs",
+    "bake:places": "node --max-old-space-size=3000 scripts/bake-places.mjs",
     "lint": "oxlint",
     "check": "npm run lint && npm test && npm run build"
   },
@@ -40,6 +41,8 @@
   "devDependencies": {
     "@capacitor/cli": "^9.2.1",
     "@vitejs/plugin-react": "^6.3.1",
+    "hyparquet": "^1.35.3",
+    "hyparquet-compressors": "^1.1.5",
     "oxlint": "^1.100.0",
     "vite": "^8.4.4"
   }

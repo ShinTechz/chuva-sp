@@ -207,9 +207,9 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
 }
 
 /** Transporte público: não dá para pedir desvio, só escolher entre os trajetos que existem. Null se não há linha com horário aberto. */
-export async function planTransit({ from, to, start, hazards, weigh, points }) {
+export async function planTransit({ from, to, start, by, hazards, weigh, points }) {
   const byId = new Map(hazards.map((h) => [h.id, h]));
-  const all = (await transitTrips(from, to, start)).map((r) => measure(r, { active: hazards, points, weigh }));
+  const all = (await transitTrips(from, to, start, by)).map((r) => measure(r, { active: hazards, points, weigh }));
   if (!all.length) return null;
   const fast = all.reduce((a, b) => (b.durationS < a.durationS ? b : a));
   const wet = isWet(fast.exposure);

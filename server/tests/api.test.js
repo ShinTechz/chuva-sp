@@ -110,7 +110,9 @@ test('busca de endereço com a resposta que o aparelho pegou: ordena aqui e recu
   const post = (body) => call('/api/geocode?region=santos', { body });
   const { status, body } = await post({ q: 'shopping', at: SANTOS, found: [{ features: [f('Shopping Longe', [-46.63, -23.55]), f('Shopping Perto', [-46.331, -23.961]), f('Shopping do Rio', [-43.2, -22.9]), { geometry: null }] }] });
   assert.equal(status, 200);
-  assert.deepEqual(body.results.map((r) => r.title), ['Shopping Perto', 'Shopping Longe']);
+  const titles = body.results.map((r) => r.title);
+  assert.equal(titles[0], 'Shopping Perto');
+  assert.ok(!titles.includes('Shopping do Rio')); // a base de empresas entra no meio
   assert.equal((await post({ q: 'shopping', found: 'x' })).status, 400);
   assert.equal((await call('/api/reverse', { body: { found: [{ features: [{ properties: { type: 'street', name: 'Rua A', district: 'Gonzaga' } }] }] } })).body.place.title, 'Rua A');
 });
@@ -123,7 +125,8 @@ test('GET /api/app diz a versão publicada do app Android', async () => {
 
 test('GET /api/alarm valida a viagem, e só o app do celular pode chamar de outra origem', async () => {
   assert.equal((await call(`/api/alarm?from=${SANTOS}&to=${RIO}`)).status, 400);
-  assert.equal((await call(`/api/alarm?from=${SANTOS}&to=${SANTOS}&in=999`)).status, 400);
+  assert.equal((await call(`/api/alarm?from=${SANTOS}&to=${SANTOS}&in=9999`)).status, 400);
+  assert.equal((await call(`/api/alarm?from=${SANTOS}&to=${SANTOS}&in=60&by=1`)).status, 400); // hora de chegar no passado
   const from = async (origin, method = 'GET') => { const r = await fetch(`${BASE}/api/health`, { method, headers: { origin } }); return [r.status, r.headers.get('access-control-allow-origin')]; };
   assert.deepEqual(await from('https://localhost'), [200, 'https://localhost']);
   assert.deepEqual(await from('https://localhost', 'OPTIONS'), [204, 'https://localhost']);

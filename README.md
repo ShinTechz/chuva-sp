@@ -54,6 +54,7 @@ Outros comandos:
 | `npm run bake` | Regera a posição aproximada dos pluviômetros do estado (Nominatim, 1 req/s). Rodar depois do anterior |
 | `npm run bake:lines` | Regera o trecho de rua pintado em cada ponto de alagamento (blocos OSM, zoom 14) |
 | `npm run bake:rivers` | Regera as cotas oficiais dos rios (SP Águas) e tira as que não combinam com 30 dias de nível medido. Leva alguns minutos |
+| `npm run bake:places` | Regera a base de empresas da busca com a versão mais nova da Overture Maps. Leva uns 5 minutos |
 | `npm run bake:news` | Coleta agora as ruas citadas como alagadas em jornais. O servidor já faz isso ao subir e uma vez por dia |
 
 Não precisa de chave de API nem `.env`. Todas as fontes são abertas.
@@ -140,6 +141,7 @@ Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 | Mapa base | OpenFreeMap (OpenStreetMap) | — | — |
 | Rotas | Valhalla público (FOSSGIS) | — | cache 5 min |
 | Busca de lugar e endereço, nome de ponto no mapa | Photon (Komoot), busca e reverso; Nominatim só quando a pessoa aperta Buscar, se o Photon cair | — | cache 24 h |
+| Empresas na busca | Overture Maps (Meta, Microsoft, Foursquare e outros), só as com nota de confiança de 0,9 ou mais | CDLA-Permissive-2.0, Apache-2.0 e CC0, por fonte | `npm run bake:places` |
 | Áreas de inundação (41 cidades) | Instituto Geológico de SP, DataGEO | Ver termos do DataGEO | `npm run bake:ig` |
 | Ruas que alagaram desde 2024 | Dez jornais e prefeituras da região (busca aberta), com link e data em cada ponto | Citação de fatos, com link | Automática, uma vez por dia (`server/news.js`); os da Baixada conferidos à mão ficam em `regions/sp/noticias.json` |
 | Comércios e serviços | OpenStreetMap pelo Overpass, com a data da edição | — | cache 24 h |

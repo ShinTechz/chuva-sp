@@ -4,6 +4,7 @@ import { config } from './config.js';
 import { startLive } from './live.js';
 import { defaultRegion, getRegion } from './regions/index.js';
 import { ValidationError } from './reports.js';
+import { openCompanies } from './sources/companies.js';
 import { fail, serveApk, serveStatic } from './respond.js';
 import { handleApi } from './routes.js';
 
@@ -31,6 +32,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
+await openCompanies();
 server.listen(config.port, () => {
   console.log(`[chuva] API em http://localhost:${config.port}${serveDist ? '  (servindo dist/)' : ''}`);
   startLive(server);

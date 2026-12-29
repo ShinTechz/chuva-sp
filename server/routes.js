@@ -65,10 +65,12 @@ async function sendRoute(res, q, found) {
 
 async function sendAlarm(res, q, found) {
   const inMin = Number(q.get('in') || 0);
-  if (!Number.isInteger(inMin) || inMin < 0 || inMin > 180) return fail(res, 400, 'O despertador precisa ser em até 180 minutos.');
+  if (!Number.isInteger(inMin) || inMin < 0 || inMin > 1440) return fail(res, 400, 'O despertador precisa ser nas próximas 24 horas.');
+  const by = Number(q.get('by') || 0);
+  if (by && !(by > Date.now() && by < Date.now() + 48 * 3600_000)) return fail(res, 400, 'O horário de chegada precisa ser nas próximas 48 horas.');
   const ends = endsOf(q, res);
   const test = q.has('test');
-  return ends && answer(res, await planTrip({ ...ends, period: 'agora', inMin, fake: test, wait: 2, ask: q.has('direct'), found }), (trip) => wakeUp(trip, test));
+  return ends && answer(res, await planTrip({ ...ends, period: 'agora', inMin, by, fake: test, wait: 2, ask: q.has('direct'), found }), (trip) => wakeUp(trip, { test, mode: ends.mode }));
 }
 
 /** Origem, destino e modo de uma rota; responde o erro e devolve null se algo não serve. */
@@ -168,7 +170,8 @@ const ROUTES = {
   'GET /api/route': ({ res, q }) => sendRoute(res, q),
   'POST /api/route': async ({ req, res, q }) => { const found = await foundBy(req, res); return found && sendRoute(res, q, found); },
 
-  // o celular chama de madrugada. `in` = daqui a quantos minutos o despertador toca; vale a chuva dali até 2 horas depois
+  // ao agendar e de madrugada. `in` = daqui a quantos minutos o despertador toca; vale a chuva dali até 2 horas depois.
+  // `by` = quando a pessoa quer chegar (ms): de ônibus, escolhe os horários que chegam até lá
   'GET /api/alarm': ({ res, q }) => sendAlarm(res, q),
   'POST /api/alarm': async ({ req, res, q }) => { const found = await foundBy(req, res); return found && sendAlarm(res, q, found); },
 

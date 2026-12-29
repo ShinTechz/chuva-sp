@@ -13,6 +13,10 @@ const fixOf = (name, coords) => FIXES.find((f) => fold(name).includes(f.match) &
 /** Tira da lista o que alguém avisou que fechou ou mudou de nome. */
 export const withoutClosed = (list, nameOf = (x) => x.name) => list.filter((x) => !fixOf(nameOf(x), x.coords));
 
+/** Lugares informados por quem os conhece, no formato da busca. */
+export const toldPlaces = (q) => FIXES.filter((f) => f.now?.address && fold(f.now.name).startsWith(fold(q).trim()))
+  .map((f) => ({ id: `fix-${f.match}`, title: f.now.name, subtitle: f.now.address, kind: 'Empresa', icon: 'shop', note: null, exact: true, coords: f.coords }));
+
 const AMENITY = {
   restaurant: 'restaurante', fast_food: 'restaurante', food_court: 'restaurante', cafe: 'cafe', ice_cream: 'cafe', bar: 'bar', pub: 'bar', nightclub: 'bar',
   pharmacy: 'farmacia', hospital: 'saude', clinic: 'saude', doctors: 'saude', dentist: 'saude', bank: 'banco', fuel: 'posto',

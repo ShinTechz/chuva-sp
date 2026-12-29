@@ -5,6 +5,7 @@ import { buildHazards, nowLocalIn, periodWindow } from './lib/risk.js';
 import { newsStatus } from './news.js';
 import { hasFloodData, newsAt, riverLevels, state, stateOutline, statePoints } from './regions/index.js';
 import { gaugesFor, getStateGauges, normalizeStations } from './sources/cemaden.js';
+import { release as companiesFrom } from './sources/companies.js';
 import { alertsFor, getAlerts } from './sources/inmet.js';
 import { forecastUrl, getForecast, getTide, parseForecast } from './sources/openMeteo.js';
 import { cityHours, getRainGrid, gridUrl, parseGrid, summarizeGrid } from './sources/rainGrid.js';
@@ -141,6 +142,7 @@ export async function conditions(region, periodId, at = region.center, found = {
       meta('INMET (avisos oficiais)', 'https://avisos.inmet.gov.br/', alerts, { kind: 'aviso' }),
       { name: 'Jornais e prefeituras (ruas que alagaram desde 2024)', url: null, fetchedAt: newsAt, stale: false, error: newsStatus.error, kind: 'historico', note: 'Coleta automática, uma vez por dia.' },
       { name: 'ARTESP (rodovias que alagaram desde 2020)', url: 'https://dadosabertos.artesp.sp.gov.br/dataset/ocorrencias', fetchedAt: null, stale: false, error: null, kind: 'historico', note: 'Registros das concessionárias, licença CC BY. Entra o trecho que alagou em dois dias ou mais.' },
+      ...(companiesFrom() ? [{ name: 'Overture Maps (empresas na busca)', url: 'https://docs.overturemaps.org/attribution/', fetchedAt: null, stale: false, error: null, kind: 'cadastro', note: `Base de ${companiesFrom()}, com dados da Meta, da Microsoft e da Foursquare. Empresa que mudou pode aparecer no endereço antigo.` }] : []),
       { name: 'Pontos históricos de alagamento', url: null, fetchedAt: null, stale: false, error: null, kind: 'historico', note: region.id === 'santos' ? 'Notícias e decreto municipal.' : region.id === 'sao-paulo' ? 'Ocorrências da Prefeitura (GeoSampa).' : hasFloodData(region.id) ? 'Setores de risco do Serviço Geológico do Brasil.' : 'Sem registro oficial aberto para esta cidade.' },
     ],
   };

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import AlarmLog from './AlarmLog.jsx';
 import Icon from './Icon.jsx';
 import Sources from './Sources.jsx';
 import { ZoneKey } from './MapOverlays.jsx';
@@ -17,7 +18,7 @@ function Choice({ label, value, options, onChange }) {
 }
 
 /** Configurações. Fontes e textos sobre o app ficam numa segunda página. <dialog> nativo = foco preso e Esc fecha. */
-export default function SettingsDrawer({ open, onClose, theme, onTheme, prefs, onPrefs, places, onRemove, onAdd, onClearRecent, sources, live, here, onMoveHere, onForgetHere }) {
+export default function SettingsDrawer({ open, onClose, theme, onTheme, prefs, onPrefs, places, onRemove, onAdd, onClearRecent, sources, live, log, here, onMoveHere, onForgetHere }) {
   const ref = useRef(null);
   const title = useRef(null);
   const [about, setAbout] = useState(false);
@@ -61,6 +62,13 @@ export default function SettingsDrawer({ open, onClose, theme, onTheme, prefs, o
           <Switch icon="swap" label="Comparar até 3 rotas" on={prefs.compare} onChange={(compare) => onPrefs({ compare })} />
           <p className="fine">Mostra os outros caminhos no mapa, com tempo, chuva e alagamento de cada um.</p>
         </section>
+
+        {log?.length > 0 && (
+          <section className="drawer__sec" aria-labelledby="d-log">
+            <h3 id="d-log" className="drawer__h">Histórico do despertador</h3>
+            <AlarmLog log={log} />
+          </section>
+        )}
 
         <section className="drawer__sec" aria-labelledby="d-aqui">
           <h3 id="d-aqui" className="drawer__h">Minha localização</h3>

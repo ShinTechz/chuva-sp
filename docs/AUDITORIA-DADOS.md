@@ -16,7 +16,7 @@ Cada afirmação da interface, de onde vem e o que mudou depois da revisão.
 | Desvio "Mais segura" | cálculo + estimativa | Valhalla evitando os pontos marcados como "pode alagar" | Depende da estimativa acima. |
 | Gráfico dos pluviômetros | medido (última hora) e média (−6 a −2 h) | CEMADEN só dá acumulados | Mantido, o card explica as médias. |
 | Posição dos pluviômetros | aproximada | nome da estação geocodificado | Mantido, marcado como aproximado. 14 de 46 sem posição. |
-| Busca de lugares | dado aberto | Photon (OpenStreetMap) | **Limite**: comércio que só existe no Google (ex.: imobiliárias pequenas) não aparece. Número da porta só é exato quando o OSM tem o endereço; senão o app avisa e leva ao trecho da rua. |
+| Busca de lugares | dado aberto | Photon (OpenStreetMap) e Overture Maps | **Limite**: empresa que só existe no Google não aparece, e uma que mudou pode vir com o endereço antigo. Número da porta só é exato quando o OSM tem o endereço; senão o app avisa e leva ao trecho da rua. |
 
 ## Conferência de 24/12/2026
 

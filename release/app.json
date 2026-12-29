@@ -1,5 +1,5 @@
 {
-  "code": 5,
-  "name": "1.5",
-  "notes": "A chuva prevista nas rotas, no despertador e no mapa continua funcionando quando o servidor é recusado pela fonte."
+  "code": 6,
+  "name": "1.6",
+  "notes": "Agende pela hora de chegar: o app diz quando acordar e sair, ajusta se a chuva mudar, avisa e guarda o histórico. A busca acha mais empresas e mostra o lugar no mapa antes de confirmar."
 }

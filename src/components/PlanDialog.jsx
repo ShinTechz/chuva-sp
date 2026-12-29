@@ -1,11 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import AlarmLog from './AlarmLog.jsx';
+import Collapse from './Collapse.jsx';
 import Icon from './Icon.jsx';
 import Wheel from './Wheel.jsx';
 import { TEST_MIN } from '../lib/alarm.js';
-import { clock } from '../lib/format.js';
+import { clock, minutes } from '../lib/format.js';
 import { native } from '../lib/server.js';
 
 const MODE = { auto: ['car', 'De carro'], transit: ['bus', 'De ônibus e metrô'], pedestrian: ['walk', 'A pé'] };
+const KINDS = [['arrive', 'Hora de chegar'], ['wake', 'Hora de acordar']];
+const PREP = [0, 15, 30, 45, 60, 90, 120];
+const dayOf = (at) => (new Date(at).toDateString() === new Date().toDateString() ? 'hoje' : 'amanhã');
 const AUTOSTART = 'chuva.autostart';
 
 /** O que o Android ou o fabricante ainda segura. Só aparece o que falta liberar. */
@@ -28,10 +33,45 @@ function Allow({ status, open }) {
   );
 }
 
-/** Agendar viagem: a rota já foi escolhida, falta a hora de acordar. Com despertador ligado, mostra o que está marcado. */
+/** Os horários com a previsão de agora, recalculados quando a pessoa muda algo. `plan` null e sem erro = calculando. */
+function useEstimate(alarm, trip, active) {
+  const [turn, setTurn] = useState(0);
+  const [got, setGot] = useState({});
+  const { estimate } = alarm;
+  const key = JSON.stringify([trip.kind, trip.wake, trip.arrive, trip.prep, turn]);
+  useEffect(() => {
+    if (!active) return;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => {
+      estimate(trip, false, ctrl.signal).then((plan) => { const now = Date.now(); setGot({ key, plan, late: plan.ringAt < now + 60_000, gone: plan.ringAt + plan.prep * 60_000 < now }); }, (e) => { if (!ctrl.signal.aborted) setGot({ key, error: e.message }); });
+    }, 500);
+    return () => { clearTimeout(t); ctrl.abort(); };
+  }, [key, active]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { ...(got.key === key ? got : {}), retry: () => setTurn((n) => n + 1) };
+}
+
+/** Acordar, sair e chegar, com o motivo. */
+function Times({ plan: p, late, gone }) {
+  const leave = p.ringAt + p.prep * 60_000;
+  if (late) return <p className="note note--warn" role="status">{!gone ? `Não dá mais tempo de acordar antes: saia até ${clock(leave)} para chegar às ${clock(p.by)}.` : `Saindo agora, você chega depois das ${clock(p.by)}. Escolha outro horário.`}</p>;
+  return (
+    <div className="times" role="status">
+      <dl>
+        <div><dt>Acordar {dayOf(p.ringAt)}</dt><dd>{clock(p.ringAt)}</dd></div>
+        {p.by > 0 && <><div><dt>Sair até</dt><dd>{clock(leave)}</dd></div><div><dt>Chegar</dt><dd>{clock(p.by)}</dd></div></>}
+      </dl>
+      <p><strong>{p.title}.</strong> {p.minutes > 0 ? `Já conta ${p.minutes} min a mais por causa da chuva.` : `Rota de ${minutes(p.base * 60)}, sem contar o trânsito.`}</p>
+    </div>
+  );
+}
+
+/** Agendar viagem: a rota já foi escolhida, falta a hora de chegar ou de acordar. Com despertador ligado, mostra o que está marcado. */
 export default function PlanDialog({ alarm, trip, onClose }) {
   const ref = useRef(null);
+  const [kind, setKind] = useState(trip.kind || 'arrive');
   const [wake, setWake] = useState(trip.wake || '06:00');
+  const [arrive, setArrive] = useState(trip.arrive || '08:00');
+  const [prep, setPrep] = useState(trip.prep ?? 45);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState(false); // mudar a hora de um despertador ligado
@@ -41,13 +81,16 @@ export default function PlanDialog({ alarm, trip, onClose }) {
 
   const run = async (what) => {
     setBusy(true); setError('');
-    try { await what({ ...trip, wake }); setEdit(false); } catch (e) { setError(e.message); } finally { setBusy(false); }
+    try { await what(); setEdit(false); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   const [icon, by] = MODE[trip.mode];
   // o despertador ligado é de outra viagem: esta tela é para marcar a nova no lugar dele
   const other = s?.wakeAt && s.place !== trip.to.title;
   const done = s?.wakeAt && !edit && !other;
   const early = s && Math.round((s.wakeAt - s.ringAt) / 60_000);
+  const next = { ...trip, kind, wake, arrive, prep };
+  const est = useEstimate(alarm, next, !done);
+  const { late } = est;
 
   return (
     <dialog ref={ref} className="dialog" aria-labelledby="plan-title" onClose={onClose} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -65,10 +108,10 @@ export default function PlanDialog({ alarm, trip, onClose }) {
               <svg viewBox="0 0 52 52" width="64" height="64" aria-hidden="true"><circle cx="26" cy="26" r="24" pathLength="1" /><path d="M15 27l8 8 15-17" pathLength="1" /></svg>
               <strong>{clock(s.ringAt)}</strong>
               <p>{s.test ? (native ? 'Pode fechar o app e bloquear o celular.' : 'Deixe esta aba aberta.')
-                : early > 0 ? `Adiantado ${early} min por causa da chuva. O horário era ${clock(s.wakeAt)}.`
-                : s.minutes > 0 ? `Se chover, a melhor rota leva ${s.minutes} min a mais, e o despertador toca às ${clock(s.wakeAt - s.minutes * 60_000)}.`
-                : 'Antes de tocar, o app confere a chuva e adianta o despertador se a rota ficar mais longa.'}</p>
+                : `${s.by ? `Saia até ${clock(s.ringAt + s.prep * 60_000)} para chegar às ${clock(s.by)}. ` : ''}${early > 0 ? `Adiantado ${early} min por causa da chuva. Se ela parar, volta para ${clock(s.wakeAt)}.` : 'Se a chuva for atrasar a viagem, o despertador toca antes.'}`}</p>
             </div>
+            {!s.test && native && <p className="plan__rain"><Icon name="rain" size={24} /><span>Confiro a previsão a partir de 4 horas antes. Quando o horário muda, chega uma notificação sem som.</span></p>}
+            {s.log?.length > 0 && <Collapse title="Histórico" summary={s.log[0].title} icon={<Icon name="clock" size={26} />}><AlarmLog log={s.log} /></Collapse>}
             {native && <Allow status={s} open={alarm.openSettings} />}
             <button type="button" className="btn btn--primary btn--block" onClick={onClose}>Pronto</button>
             <div className="field__pair">
@@ -78,16 +121,25 @@ export default function PlanDialog({ alarm, trip, onClose }) {
           </>
         ) : (
           <>
-            <div>
-              <h3 className="plan__h">Que horas você quer acordar?</h3>
-              <Wheel label="Horário do despertador" value={wake} onChange={setWake} />
+            <div className="seg" role="radiogroup" aria-label="Agendar por" onKeyDown={(e) => { if (/^Arrow/.test(e.key) && e.target.role === 'radio') { e.preventDefault(); setKind(kind === 'arrive' ? 'wake' : 'arrive'); (e.target.nextSibling || e.target.previousSibling).focus(); } }}>
+              {KINDS.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={kind === k} tabIndex={kind === k ? 0 : -1} className="seg__opt" onClick={() => setKind(k)}>{label}</button>)}
             </div>
-            <p className="plan__rain"><Icon name="rain" size={24} /><span>Se a chuva deixar a rota mais longa, o despertador toca antes, pela diferença. O trânsito não entra na conta.</span></p>
+            <div>
+              <h3 className="plan__h">{kind === 'arrive' ? 'Que horas você quer estar lá?' : 'Que horas você quer acordar?'}</h3>
+              {kind === 'arrive' ? <Wheel key="arrive" label="Horário de chegada" value={arrive} onChange={setArrive} /> : <Wheel key="wake" label="Horário do despertador" value={wake} onChange={setWake} />}
+            </div>
+            {kind === 'arrive' && (
+              <div className="field plan__prep"><label htmlFor="plan-prep">Tempo entre acordar e sair</label>
+                <select id="plan-prep" value={prep} onChange={(e) => setPrep(+e.target.value)}>{PREP.map((m) => <option key={m} value={m}>{m ? minutes(m * 60) : 'Nenhum'}</option>)}</select></div>
+            )}
+            {est.plan ? <Times plan={est.plan} late={late} gone={est.gone} /> : est.error ? <div className="note note--error" role="alert"><p>{est.error}</p><button type="button" className="btn btn--soft" onClick={est.retry}>Tentar de novo</button></div>
+              : <p className="times times--wait" role="status">Calculando com a previsão…</p>}
+            <p className="fine">Se a chuva mudar durante a noite, o despertador muda junto. Trânsito e acidente não dá para prever.</p>
             {other && <p className="fine">Já existe um despertador para {s.place}. Ligar este troca um pelo outro.</p>}
             {error && <p className="note note--error" role="alert">{error}</p>}
-            {native ? <button type="button" className="btn btn--primary btn--block" disabled={busy} onClick={() => run(alarm.set)}><Icon name="clock" size={20} />{busy ? 'Calculando a rota…' : `Acordar às ${wake}`}</button>
+            {native ? <button type="button" className="btn btn--primary btn--block" disabled={busy || !est.plan || late} onClick={() => run(() => alarm.set(next, est.plan))}><Icon name="clock" size={20} />{busy ? 'Agendando…' : est.plan && !late ? `Agendar para ${clock(est.plan.ringAt)}` : 'Agendar'}</button>
               : <a className="btn btn--primary btn--block" href="/baixar">Baixar o app para agendar</a>}
-            <button type="button" className="link plan__test" disabled={busy} onClick={() => run(alarm.test)}>{busy ? 'Calculando a rota…' : `Testar: tocar em ${TEST_MIN} min com chuva de mentira`}</button>
+            <button type="button" className="link plan__test" disabled={busy} onClick={() => run(() => alarm.test(next))}>{busy ? 'Calculando a rota…' : `Testar: tocar em ${TEST_MIN} min com chuva de mentira`}</button>
             {native && s?.missedAt && <Allow status={s} open={alarm.openSettings} />}
           </>
         )}

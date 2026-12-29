@@ -5,8 +5,8 @@ import Icon from './Icon.jsx';
 
 const TITLES = { to: 'Para onde?', from: 'De onde você sai?', here: 'Onde você está agora?', home: 'Definir Casa', work: 'Definir Trabalho', new: 'Salvar um lugar' };
 
-/** `onLocate` só vem na partida: "minha localização" não é destino. Busca em tela cheia (estilo "Para onde?"), combobox acessível com resultados em lista. */
-export default function SearchPanel({ target, region, at, places, recents, onChoose, onBack, onPickOnMap, onLocate }) {
+/** `onFound`: resultado da busca, a conferir no mapa; `onChoose`: lugar que a pessoa já usou. `onLocate` só vem na partida: "minha localização" não é destino. Busca em tela cheia (estilo "Para onde?"), combobox acessível com resultados em lista. */
+export default function SearchPanel({ target, region, at, places, recents, onChoose, onFound, onBack, onPickOnMap, onLocate }) {
   const id = useId();
   const listId = `${id}-list`;
   const [q, setQ] = useState('');
@@ -42,7 +42,7 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
   const onKey = (e) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(items.length - 1, a + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
-    else if (e.key === 'Enter' && items[active]) { e.preventDefault(); onChoose(items[active]); }
+    else if (e.key === 'Enter' && items[active]) { e.preventDefault(); onFound(items[active]); }
     else if (e.key === 'Enter' && q.trim().length > 2 && state !== 'ok') { e.preventDefault(); setAsked({ q }); }
     else if (e.key === 'Escape') onBack();
   };
@@ -78,11 +78,11 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
 
       {state === 'loading' && <p className="search__note" role="status">Buscando…</p>}
       {state === 'error' && <div className="note note--error" role="alert"><p>{err}</p><button type="button" className="btn btn--soft" onClick={() => setAsked({ q })}>Buscar</button></div>}
-      {state === 'ok' && !items.length && <p className="search__note" role="status">Nada encontrado no estado de São Paulo. O mapa aberto não tem todos os comércios: tente o endereço com número ou escolha no mapa.</p>}
+      {state === 'ok' && !items.length && <p className="search__note" role="status">Nada encontrado no estado de São Paulo. As bases abertas não têm todas as empresas: tente o endereço com número ou escolha no mapa.</p>}
 
       <ul id={listId} role="listbox" className="rows" aria-label="Resultados">
         {items.map((it, i) => (
-          <li key={it.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} className="row" onPointerDown={(e) => e.preventDefault()} onClick={() => onChoose(it)} onMouseEnter={() => setActive(i)}>
+          <li key={it.id} id={`${listId}-${i}`} role="option" aria-selected={i === active} className="row" onPointerDown={(e) => e.preventDefault()} onClick={() => onFound(it)} onMouseEnter={() => setActive(i)}>
             <span className="row__icon"><Icon name={it.icon || 'pin'} /></span>
             <span className="row__text"><strong>{it.title}</strong><span>{[it.km != null && km(Math.round(it.km * 1000)), it.kind, it.subtitle].filter(Boolean).join(' · ')}</span>{it.note && <span className="row__note">Número não encontrado, vamos ao trecho da rua</span>}</span>
           </li>

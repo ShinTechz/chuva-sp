@@ -1,4 +1,5 @@
 [
   { "match": "nagoya", "coords": [-46.32002, -23.96847], "saidAt": "2026-12-28", "now": { "name": "Pão de Açúcar Minuto", "kind": "mercado" } },
-  { "match": "extra", "coords": [-46.31893, -23.97094], "saidAt": "2026-12-28", "now": null }
+  { "match": "extra", "coords": [-46.31893, -23.97094], "saidAt": "2026-12-28", "now": null },
+  { "match": "grupo abril", "coords": [-46.69338, -23.59542], "saidAt": "2026-12-29", "now": { "name": "Grupo Abril", "kind": "servico", "address": "Avenida Alcides Sangirardi, Cidade Jardim · São Paulo" } }
 ]

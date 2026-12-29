@@ -8,8 +8,8 @@ const RAIL = /SUBWAY|RAIL|METRO|TRAM|FUNICULAR/;
 const hhmm = (iso) => new Date(Date.parse(iso) - 3 * 3600_000).toISOString().slice(11, 16);
 const place = (p, end) => (p.name === 'START' || p.name === 'END' ? end : p.name.split(/, (?:Santos|São Paulo|\d{5})/)[0].replace(/, \S+ - SP.*$/, ''));
 
-/** Um trajeto do Transitous no formato das rotas do app. `durationS` conta a espera desde `when`, como a pessoa sente. */
-export function fromItinerary(it, when) {
+/** Um trajeto do Transitous no formato das rotas do app. `durationS` conta a espera desde `when`, como a pessoa sente; com `by`, da saída até a hora de chegar. */
+export function fromItinerary(it, when, by = 0) {
   const coords = [], steps = [], streets = [];
   const legs = it.legs.map((l) => {
     const line = decodePolyline6(l.legGeometry.points), ride = l.mode !== 'WALK';
@@ -23,13 +23,13 @@ export function fromItinerary(it, when) {
   });
   steps.push({ at: coords.length - 1, type: 4, distanceM: 0, text: 'Você chegou ao destino' });
   const names = legs.filter((l) => !l.walk).map((l) => l.name);
-  return { coords, streets, steps, legs, leaveAt: hhmm(it.startTime), arriveAt: hhmm(it.endTime), durationS: Math.round((Date.parse(it.endTime) - when) / 1000), distanceM: 0, roads: names.length ? [[names.join(' + '), 1]] : [] };
+  return { coords, streets, steps, legs, leaveAt: hhmm(it.startTime), arriveAt: hhmm(it.endTime), durationS: Math.round((by ? by - Date.parse(it.startTime) : Date.parse(it.endTime) - when) / 1000), distanceM: 0, roads: names.length ? [[names.join(' + '), 1]] : [] };
 }
 
-/** Trajetos saindo a partir de `start` (hora local de São Paulo). Lista vazia = nenhuma linha com horário aberto. */
-export async function transitTrips(from, to, start) {
+/** Trajetos saindo a partir de `start` (hora local de São Paulo) ou, com `by`, chegando até esse instante (ms). Lista vazia = nenhuma linha com horário aberto. */
+export async function transitTrips(from, to, start, by = 0) {
   const when = Date.parse(`${start}:00-03:00`);
-  const q = new URLSearchParams({ fromPlace: `${from[1]},${from[0]}`, toPlace: `${to[1]},${to[0]}`, time: new Date(when).toISOString(), numItineraries: '5' });
+  const q = new URLSearchParams({ fromPlace: `${from[1]},${from[0]}`, toPlace: `${to[1]},${to[0]}`, time: new Date(by || when).toISOString(), numItineraries: '5', ...(by && { arriveBy: 'true' }) });
   const r = await fetchJson('Transitous', `${config.transit}/plan?${q}`, { timeoutMs: 20_000, retries: 1 });
-  return (r.itineraries || []).filter((it) => it.legs.some((l) => l.mode !== 'WALK') && it.legs.every((l) => l.legGeometry?.points)).map((it) => fromItinerary(it, when));
+  return (r.itineraries || []).filter((it) => it.legs.some((l) => l.mode !== 'WALK') && it.legs.every((l) => l.legGeometry?.points) && (!by || Date.parse(it.endTime) <= by)).map((it) => fromItinerary(it, when, by));
 }

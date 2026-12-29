@@ -30,7 +30,7 @@ import org.json.JSONObject;
 /** Roda com a tela apagada: confere a chuva e a rota na API e, na hora decidida, toca até alguém parar. */
 public class AlarmService extends Service {
 
-    private static final int CHECK_ID = 1, RING_ID = 2, TRIES = 3;
+    private static final int CHECK_ID = 1, RING_ID = 2, CHANGE_ID = 3, TRIES = 3;
     private static final long RETRY_MS = 15_000, RING_MAX_MS = 10 * 60_000;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -44,6 +44,9 @@ public class AlarmService extends Service {
     public void onCreate() {
         NotificationManager m = getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel("check", "Conferência da chuva", NotificationManager.IMPORTANCE_LOW));
+        NotificationChannel change = new NotificationChannel("change", "Mudança no despertador", NotificationManager.IMPORTANCE_DEFAULT);
+        change.setSound(null, null); // chega de madrugada: aparece, mas não acorda
+        m.createNotificationChannel(change);
         NotificationChannel ring = new NotificationChannel("ring", "Despertador", NotificationManager.IMPORTANCE_HIGH);
         ring.setSound(null, null); // quem toca é o serviço, no volume de alarme
         m.createNotificationChannel(ring);
@@ -76,14 +79,16 @@ public class AlarmService extends Service {
         checking = true;
         String url = Alarms.prefs(this).getString("url", "");
         int planned = Alarms.prefs(this).getInt("minutes", 0);
+        long before = Alarms.prefs(this).getLong("ringAt", 0);
         // vale desde já: se o Android encerrar o app no meio da consulta, fica a última conta feita
-        Alarms.decide(this, planned, "Não deu para conferir a chuva", planned > 0 ? "O servidor não respondeu. Por segurança, toquei " + planned + " min antes, como se fosse chover." : "O servidor não respondeu.", true);
+        String failed = "Não deu para conferir a chuva";
+        Alarms.decide(this, planned, failed, "A previsão não respondeu. Vale a última conferência" + (planned > 0 ? ": " + planned + " min antes por causa da chuva." : "."));
         new Thread(() -> {
             JSONObject r = null;
             for (int i = 0; i < TRIES && r == null; i++) {
                 try {
                     if (i > 0) Thread.sleep(RETRY_MS);
-                    r = ask(url + "&in=" + Math.max(0, Math.min(180, (Alarms.prefs(this).getLong("wakeAt", 0) - System.currentTimeMillis()) / 60_000)));
+                    r = ask(url + "&in=" + Math.max(0, Math.min(1440, (Alarms.prefs(this).getLong("wakeAt", 0) - System.currentTimeMillis()) / 60_000)));
                 } catch (Exception e) {
                     android.util.Log.w("Chuva", "conferência falhou", e);
                 }
@@ -93,10 +98,29 @@ public class AlarmService extends Service {
                 checking = false;
                 if (ringing) return;
                 // isSet: a pessoa pode ter desligado o despertador durante a consulta
-                if (answer != null && Alarms.isSet(this)) Alarms.decide(this, answer.isNull("minutes") ? planned : answer.optInt("minutes"), answer.optString("title"), answer.optString("text"), true);
+                if (Alarms.isSet(this)) {
+                    if (answer != null) Alarms.decide(this, answer.isNull("minutes") ? planned : answer.optInt("minutes"), answer.optString("title"), answer.optString("text"));
+                    tell(before, answer == null ? failed : answer.optString("title"), answer == null ? "" : answer.optString("text"));
+                }
                 stopSelf();
             });
         }).start();
+    }
+
+    /** Guarda a conferência no histórico e, se o horário mudou, avisa. */
+    private void tell(long before, String found, String why) {
+        SharedPreferences p = Alarms.prefs(this);
+        if (p.getBoolean("test", false)) return;
+        long ringAt = p.getLong("ringAt", 0);
+        if (ringAt == before) {
+            Alarms.log(this, found, "Continua às " + Alarms.clock(ringAt) + ".", false);
+            return;
+        }
+        String title = "Despertador " + (ringAt == p.getLong("wakeAt", 0) ? "voltou para " : "mudou para ") + Alarms.clock(ringAt);
+        String text = "Era " + Alarms.clock(before) + ". " + Alarms.leave(this) + why;
+        Alarms.log(this, title, text, true);
+        PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        getSystemService(NotificationManager.class).notify(CHANGE_ID, note("change", title, text).setOngoing(false).setAutoCancel(true).setContentIntent(open).build());
     }
 
     /** Quando a fonte da previsão recusa o servidor, ele devolve em direct o endereço para o aparelho perguntar. */
@@ -136,6 +160,8 @@ public class AlarmService extends Service {
     private void ring() {
         if (ringing) return;
         ringing = true;
+        // com dois avisos do app, o Android 16 junta os dois num grupo e não acende a tela
+        getSystemService(NotificationManager.class).cancel(CHANGE_ID);
         if (Alarms.isSet(this)) Alarms.rang(this);
         SharedPreferences p = Alarms.prefs(this);
         PendingIntent screen = PendingIntent.getActivity(this, 0, new Intent(this, AlarmActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);

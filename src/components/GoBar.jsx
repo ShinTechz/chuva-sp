@@ -8,8 +8,8 @@ export default function GoBar({ route, onGo, onSchedule }) {
     <section className="gobar" aria-label="Rota escolhida">
       <p key={by + route.durationS}><strong>{minutes(route.durationS)}</strong>{by && <span>por {by}</span>}</p>
       <div className="gobar__btns">
-        <button type="button" className="btn btn--primary" onClick={onGo}><Icon name="locate" size={22} />Seguir agora</button>
-        <button type="button" className="btn btn--soft" onClick={onSchedule}><Icon name="clock" size={22} />Agendar viagem</button>
+        <button type="button" className="btn btn--primary" onClick={onGo}><Icon name="locate" size={24} /><span>Seguir agora<small>Navegar no mapa</small></span></button>
+        <button type="button" className="btn btn--accent" onClick={onSchedule}><Icon name="clock" size={24} /><span>Agendar viagem<small>Com despertador</small></span></button>
       </div>
     </section>
   );

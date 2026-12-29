@@ -202,6 +202,13 @@ export default function MapView({ region, theme, layers, hazards, rainGrid, gaug
     map.easeTo({ center: nav.now.pos, bearing: nav.now.heading, pitch: 50, zoom: Math.max(16.5, Math.min(map.getZoom(), 18)), offset: [0, 90], duration: reduced() ? 0 : 900, easing: (t) => t, essential: true });
   }, [nav?.now, nav?.follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // endereço a conferir: um pino grande, que não se confunde com os pontos do mapa
+  useEffect(() => {
+    if (pickMode !== 'check' || !to) return;
+    const m = new maplibregl.Marker({ color: '#1B4965', scale: 1.4 }).setLngLat(to.coords).addTo(mapRef.current);
+    return () => m.remove();
+  }, [pickMode, to]);
+
   // escolher ponto no mapa
   useEffect(() => {
     const map = mapRef.current;

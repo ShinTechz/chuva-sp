@@ -1,6 +1,6 @@
 import { relTime } from '../lib/format.js';
 
-const KIND = { previsao: 'Previsão', medido: 'Medido', historico: 'Histórico', relato: 'Relato', aviso: 'Aviso oficial' };
+const KIND = { previsao: 'Previsão', medido: 'Medido', historico: 'Histórico', relato: 'Relato', aviso: 'Aviso oficial', cadastro: 'Cadastro' };
 
 export default function Sources({ sources, live }) {
   const list = [

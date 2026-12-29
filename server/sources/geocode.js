@@ -1,6 +1,7 @@
 import { fetchJson, SourceError } from '../lib/http.js';
 import { haversine } from '../lib/geo.js';
-import { withoutClosed } from './poi.js';
+import { companies } from './companies.js';
+import { toldPlaces, withoutClosed } from './poi.js';
 import { cityAt, cityList, getRegion, stateBbox } from '../regions/index.js';
 
 // Busca e endereço reverso pelo Photon (Komoot), sobre o OpenStreetMap. Sem chave.
@@ -31,7 +32,7 @@ const kindOf = (p) => {
 
 const street = (p) => (p.street ? [p.street, p.housenumber].filter(Boolean).join(', ') : '');
 const area = (p) => p.district || p.locality || p.city;
-const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ'’]/g, '').toLowerCase();
 
 /** Número da porta digitado ("Rua X 300", "Rua X, 300", "300 Rua X"). */
 export function houseNumberOf(q) {
@@ -84,7 +85,7 @@ const BIG = new Set(['Shopping', 'Hospital', 'Rodoviária', 'Estação']);
 export function rankNear(list, at, q = '') {
   const words = fold(q).split(/\W+/).filter((w) => w.length > 2 && !/^\d+$/.test(w));
   const loose = (x) => !words.every((w) => fold(houseNumberOf(q) ? x.title : `${x.title} ${x.subtitle}`).includes(w)); // o Photon também devolve nomes só parecidos
-  return list.map((x, i) => { const km = haversine(at, x.coords) / 1000; return { x: { ...x, km: +km.toFixed(1) }, cost: i / 4 + Math.min(km, 30) + (loose(x) ? 40 : 0) - (BIG.has(x.kind) ? 3 : 0) - (x.exact && houseNumberOf(q) ? 20 : 0) }; })
+  return list.map((x, i) => { const km = haversine(at, x.coords) / 1000; return { x: { ...x, km: +km.toFixed(1) }, cost: i / 4 + Math.min(km, 30) + (loose(x) ? 40 : 0) + (x.kind === 'Empresa' && !fold(x.title).startsWith(words[0]) ? 10 : 0) - (BIG.has(x.kind) ? 3 : 0) - (x.exact && houseNumberOf(q) ? 20 : 0) }; })
     .sort((a, b) => a.cost - b.cost).map(({ x }) => x);
 }
 
@@ -162,8 +163,10 @@ export async function geocode(region, typed, at = region.center, asked = false, 
     .map((f) => toPlace(f, num, region.name))
     // mesma rua em vários trechos no mesmo bairro vira um resultado só
     .filter((x) => { const k = fold(`${x.title}|${x.subtitle}`); return seen.has(k) ? false : seen.add(k); });
+  // o mapa aberto vem antes; a mesma empresa nas duas bases aparece uma vez
+  const more = num ? [] : companies(q, at).filter((c) => !list.some((x) => fold(x.title) === fold(c.title) && haversine(x.coords, c.coords) < 150));
   const city = cityNamed(q);
-  const ranked = rankNear(withoutClosed(list, (x) => x.title), at, q);
+  const ranked = rankNear([...toldPlaces(q), ...withoutClosed([...list, ...more], (x) => x.title)], at, q);
   const inCity = named ? ranked.filter((x) => cityAt(x.coords) === named) : [];
   return [...(city ? rankNear([city], at) : []), ...inCity, ...ranked.filter((x) => !inCity.includes(x))].slice(0, 12);
 }

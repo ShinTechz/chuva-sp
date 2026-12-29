@@ -42,7 +42,7 @@ public class AlarmPlugin extends Plugin {
             return;
         }
         try {
-            Alarms.set(getContext(), wakeAt, call.getInt("minutes", 0), url, call.getString("place", ""), call.getBoolean("test", false));
+            Alarms.set(getContext(), wakeAt, call.getInt("minutes", 0), call.getData().optLong("by"), call.getInt("prep", 0), url, call.getString("place", ""), call.getString("title", ""), call.getString("text", ""), call.getBoolean("test", false));
             call.resolve();
         } catch (SecurityException e) {
             call.reject("O Android bloqueou alarmes deste app. Libere em Apps, Chuva SP, Alarmes e lembretes.");
@@ -52,6 +52,7 @@ public class AlarmPlugin extends Plugin {
     @PluginMethod
     public void cancel(PluginCall call) {
         Alarms.clear(getContext());
+        Alarms.log(getContext(), "Despertador desligado", "", false);
         call.resolve();
     }
 
@@ -61,11 +62,13 @@ public class AlarmPlugin extends Plugin {
         if (Alarms.isSet(getContext()) && System.currentTimeMillis() > p.getLong("ringAt", 0) + 90_000) Alarms.missed(getContext());
         JSObject r = new JSObject();
         if (Alarms.isSet(getContext())) {
-            for (String k : new String[] { "wakeAt", "ringAt" }) r.put(k, p.getLong(k, 0));
+            for (String k : new String[] { "wakeAt", "ringAt", "by" }) r.put(k, p.getLong(k, 0));
             r.put("minutes", p.getInt("minutes", 0));
+            r.put("prep", p.getInt("prep", 0));
             r.put("place", p.getString("place", ""));
             r.put("test", p.getBoolean("test", false));
         }
+        r.put("log", Alarms.log(getContext()));
         if (p.contains("lastAt")) r.put("last", new JSObject().put("at", p.getLong("lastAt", 0)).put("title", p.getString("lastTitle", "")));
         if (p.contains("missedAt")) r.put("missedAt", p.getLong("missedAt", 0));
         r.put("battery", getContext().getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getContext().getPackageName()));
