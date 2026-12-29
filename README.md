@@ -35,8 +35,8 @@ Previsão de chuva por horário, pontos de alagamento e rotas que desviam deles.
 Requisitos: Node.js 22.13 ou mais novo (testado com 24.21).
 
 ```powershell
-git clone https://github.com/ShinTechz/chuva-santos.git
-cd chuva-santos
+git clone https://github.com/ShinTechz/chuva-sp.git
+cd chuva-sp
 npm install
 npm run dev
 ```
@@ -149,7 +149,7 @@ O que foi testado em cada fonte, formatos e o que ficou de fora estão em [docs/
 ## Estrutura
 
 ```
-chuva-santos/
+chuva-sp/
 ├─ server/                 API Node (sem framework; só a lib "ws")
 │  ├─ index.js             sobe o servidor
 │  ├─ routes.js            uma função por rota da API
