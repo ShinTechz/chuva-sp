@@ -18,6 +18,11 @@ export function createCache(now = () => Date.now(), { file = null, keep = () => 
   const save = () => {
     try { writeFileSync(file, JSON.stringify([...store].filter(([k]) => keep(k)))); } catch (e) { console.warn('[chuva] cache em disco:', e.message); }
   };
+  const put = (key, entry) => {
+    store.delete(key); // volta para o fim da fila
+    store.set(key, entry);
+    if (store.size > MAX) store.delete(store.keys().next().value);
+  };
   const inflight = new Map();
 
   async function get(key, ttlMs, loader) {
@@ -29,9 +34,7 @@ export function createCache(now = () => Date.now(), { file = null, keep = () => 
       try {
         const data = await loader();
         const fetchedAt = now();
-        store.delete(key); // volta para o fim da fila
-        store.set(key, { data, fetchedAt, expiresAt: fetchedAt + ttlMs });
-        if (store.size > MAX) store.delete(store.keys().next().value);
+        put(key, { data, fetchedAt, expiresAt: fetchedAt + ttlMs });
         if (file && keep(key)) save();
         return { data, fetchedAt, stale: false, error: null };
       } catch (e) {
@@ -40,7 +43,7 @@ export function createCache(now = () => Date.now(), { file = null, keep = () => 
           return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true, error: e.message };
         }
         // limite estourado: descansa mesmo sem dado, senão cada pedido gasta mais do limite
-        if (e.status === 429) store.set(key, { data: null, fetchedAt: null, expiresAt: 0, failed: { at: now(), error: e.message } });
+        if (e.status === 429) put(key, { data: null, fetchedAt: null, expiresAt: 0, failed: { at: now(), error: e.message } });
         return { data: null, fetchedAt: null, stale: true, error: e.message };
       } finally {
         inflight.delete(key);

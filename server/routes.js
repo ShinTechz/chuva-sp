@@ -16,6 +16,7 @@ import { planTrip } from './trip.js';
 
 const byDevice = createRateLimiter({ max: config.reports.maxPerDevice, windowMs: config.reports.windowMs, minIntervalMs: config.reports.minIntervalMs });
 const byIp = createRateLimiter({ max: config.reports.maxPerIp, windowMs: config.reports.windowMs });
+const directByIp = createRateLimiter({ max: 200, windowMs: config.reports.windowMs }); // folgado: operadora de celular põe muita gente no mesmo IP
 const votesByIp = createRateLimiter({ max: config.reports.maxVotesPerIp, windowMs: config.reports.windowMs });
 // o aparelho inventa o próprio id, então o voto conta por rede. Só o resumo com chave vai para o banco, nunca o IP.
 const voterOf = (ip) => createHmac('sha256', db.secret()).update(ip).digest('hex').slice(0, 16);
@@ -36,16 +37,38 @@ const deviceOf = (req) => { const d = String(req.headers['x-device-id'] || '').s
 const periodOf = (q) => { const id = q.get('period') || 'agora'; return Object.hasOwn(PERIODS, id) ? id : null; };
 const badPeriod = (res) => fail(res, 400, `Período inválido. Use ${Object.keys(PERIODS).join(', ')}.`);
 
-/** `found`: o que o aparelho buscou no Open-Meteo quando ele recusou o servidor. */
-async function sendConditions(res, q, region, period, found = {}) {
+/** O que o aparelho buscou no Open-Meteo quando ele recusou o servidor, ou null se já respondeu 429. */
+const foundBy = async (req, res) => (allow(res, 'Muitos pedidos seguidos.', [[directByIp, clientIp(req)]]) ? (await readBody(req, 1_500_000)) || {} : null);
+
+async function sendConditions(res, q, region, period, found) {
   const at = parseCoords(q.get('at'));
   const spot = at && cityAt(at) === region.id ? at : region.center;
   // ~1 km basta para o tempo, e a posição exata não sai para o Open-Meteo
   const near = spot.map((n) => +n.toFixed(2));
-  const [c, cached] = await Promise.all([conditions(region, period, spot, found || {}), cache.get(`forecast:tempo:${near}`, config.ttl.forecast, () => getWeather(near, region.timezone))]);
+  const [c, cached] = await Promise.all([conditions(region, period, spot, found), cache.get(`forecast:tempo:${near}`, config.ttl.forecast, () => getWeather(near, region.timezone))]);
   const w = orDirect(cached, found?.tempo, parseWeather);
   const direct = { ...c.direct, ...((!w.data || w.stale) && { tempo: weatherUrl(near, region.timezone) }) };
   return json(res, 200, { ...c, direct, now: w.data && fromNow(w.data, c.nowLocal), hazards: c.hazards.map((h) => ({ ...h, poly: undefined })) }); // os contornos já vão em /api/region
+}
+
+async function sendZones(res, period, found) {
+  const z = await zones(period, found);
+  return z.direct ? fail(res, 502, 'A previsão do estado não respondeu.', z) : json(res, 200, z);
+}
+
+async function sendRoute(res, q, found) {
+  const period = periodOf(q);
+  if (!period) return badPeriod(res);
+  const ends = endsOf(q, res);
+  return ends && answer(res, await planTrip({ ...ends, period, ask: q.has('direct'), found }));
+}
+
+async function sendAlarm(res, q, found) {
+  const inMin = Number(q.get('in') || 0);
+  if (!Number.isInteger(inMin) || inMin < 0 || inMin > 180) return fail(res, 400, 'O despertador precisa ser em até 180 minutos.');
+  const ends = endsOf(q, res);
+  const test = q.has('test');
+  return ends && answer(res, await planTrip({ ...ends, period: 'agora', inMin, fake: test, wait: 2, ask: q.has('direct'), found }), (trip) => wakeUp(trip, test));
 }
 
 /** Origem, destino e modo de uma rota; responde o erro e devolve null se algo não serve. */
@@ -59,7 +82,8 @@ function endsOf(q, res) {
   return { from, to, mode };
 }
 /** Responde a rota calculada (ou o que `shape` fizer dela), ou o motivo de não haver uma. */
-const answer = (res, trip, shape = (t) => t) => (trip.none ? fail(res, 404, 'Nenhuma linha com horário aberto faz esse trajeto nesse horário. Nem toda cidade publica os horários.')
+const answer = (res, trip, shape = (t) => t) => (trip.direct ? json(res, 200, trip)
+  : trip.none ? fail(res, 404, 'Nenhuma linha com horário aberto faz esse trajeto nesse horário. Nem toda cidade publica os horários.')
   : trip.failed ? fail(res, 502, 'O serviço de rotas não respondeu. Tente de novo em instantes.', { detail: trip.failed }) : json(res, 200, shape(trip)));
 
 /** Uma função por rota. `q` são os parâmetros da URL e `region` a cidade pedida (ou a padrão). */
@@ -82,14 +106,20 @@ const ROUTES = {
   'POST /api/conditions': async ({ req, res, q, region }) => {
     const period = periodOf(q);
     if (!period) return badPeriod(res);
-    return sendConditions(res, q, region, period, await readBody(req, 300_000));
+    const found = await foundBy(req, res);
+    return found && sendConditions(res, q, region, period, found);
   },
 
   'GET /api/zones': async ({ res, q }) => {
     const period = periodOf(q);
     if (!period) return badPeriod(res);
-    const z = await zones(period);
-    return z ? json(res, 200, z) : fail(res, 502, 'A previsão do estado não respondeu.');
+    return sendZones(res, period);
+  },
+  'POST /api/zones': async ({ req, res, q }) => {
+    const period = periodOf(q);
+    if (!period) return badPeriod(res);
+    const found = await foundBy(req, res);
+    return found && sendZones(res, period, found);
   },
 
   'GET /api/history': ({ res, region }) => json(res, 200, { rows: db.history(region.id), totals: db.totals() }),
@@ -135,23 +165,12 @@ const ROUTES = {
     return r.data ? json(res, 200, { places: r.data }) : fail(res, 502, 'Os comércios não responderam agora.', { detail: r.error });
   },
 
-  'GET /api/route': async ({ res, q }) => {
-    const period = periodOf(q);
-    if (!period) return badPeriod(res);
-    const ends = endsOf(q, res);
-    if (!ends) return;
-    return answer(res, await planTrip({ ...ends, period }));
-  },
+  'GET /api/route': ({ res, q }) => sendRoute(res, q),
+  'POST /api/route': async ({ req, res, q }) => { const found = await foundBy(req, res); return found && sendRoute(res, q, found); },
 
   // o celular chama de madrugada. `in` = daqui a quantos minutos o despertador toca; vale a chuva dali até 2 horas depois
-  'GET /api/alarm': async ({ res, q }) => {
-    const inMin = Number(q.get('in') || 0);
-    if (!Number.isInteger(inMin) || inMin < 0 || inMin > 180) return fail(res, 400, 'O despertador precisa ser em até 180 minutos.');
-    const ends = endsOf(q, res);
-    if (!ends) return;
-    const test = q.has('test');
-    return answer(res, await planTrip({ ...ends, period: 'agora', inMin, fake: test, wait: 2 }), (trip) => wakeUp(trip, test));
-  },
+  'GET /api/alarm': ({ res, q }) => sendAlarm(res, q),
+  'POST /api/alarm': async ({ req, res, q }) => { const found = await foundBy(req, res); return found && sendAlarm(res, q, found); },
 
   'POST /api/reports': async ({ req, res }) => {
     const device = deviceOf(req);

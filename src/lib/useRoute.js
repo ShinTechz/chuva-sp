@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { api } from './api.js';
+import { fetchRoute } from './direct.js';
 
 /** Rotas entre `from` e `to`. `hazardKey` muda com a situação das ruas: recalcula sem apagar a rota da tela. */
 export function useRoute({ active, from, to, travel, period, hazardKey, compare }) {
@@ -13,7 +13,7 @@ export function useRoute({ active, from, to, travel, period, hazardKey, compare 
   useEffect(() => {
     if (!url) return;
     const ctrl = new AbortController();
-    api(url, { signal: ctrl.signal, timeoutMs: 35_000 })
+    fetchRoute(url, { signal: ctrl.signal, timeoutMs: 35_000 })
       .then((plan) => { setAnswer({ key, plan }); setFailure({}); setChoice(0); })
       .catch((e) => { if (e.name !== 'AbortError') setFailure({ key, text: e.message }); });
     return () => ctrl.abort();

@@ -19,7 +19,7 @@
 | Grade de chuva do Open-Meteo no mapa | Radar RainViewer, REDEMET | O radar aberto só vai até zoom 7 (não mostra bairro) e o REDEMET pede chave. A grade 7x5 sai numa chamada e mostra onde vai chover na cidade. |
 | Folha inferior + painel lateral | Duas colunas fixas | Mapa sempre visível no celular, padrão que as pessoas já conhecem de apps de navegação; no desktop a folha vira painel sem mudar o conteúdo. |
 | Lugares salvos no aparelho | Conta de usuário | Casa e Trabalho resolvem o uso diário sem login, sem dado pessoal no servidor. |
-| Aparelho busca a previsão quando o servidor é recusado | Pagar o Open-Meteo, trocar de hospedagem | O limite gratuito do Open-Meteo conta por endereço, e no Render o endereço é dividido com outros sites (HTTP 429). O aparelho pergunta com o endereço dele, em coordenadas arredondadas a cerca de 1 km, e o servidor faz a conta. O que ele manda só vale para a própria resposta, nunca entra no cache. |
+| Aparelho busca a previsão quando o servidor é recusado | Pagar o Open-Meteo, trocar de hospedagem | O limite gratuito do Open-Meteo conta por endereço, e no Render o endereço é dividido com outros sites (HTTP 429). O aparelho pergunta com o endereço dele, em coordenadas arredondadas a cerca de 1 km, e o servidor faz a conta. Vale para a cidade, as rotas, o despertador e as zonas do mapa. O que ele manda só vale para a própria resposta, nunca entra no cache. |
 | Previsão em 3 zonas | 1 ponto, grade fina | Santos tem comportamento diferente na orla, centro e Zona Noroeste; 3 pontos numa chamada só. |
 | Região como pasta de configuração | Constantes no código | Atende o requisito de servir o estado inteiro sem reescrever nada. |
 

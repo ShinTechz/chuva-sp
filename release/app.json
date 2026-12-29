@@ -1,5 +1,5 @@
 {
-  "code": 4,
-  "name": "1.4",
-  "notes": "O botão Tentar de novo mostra que está tentando, e o celular busca a previsão direto quando o servidor não consegue."
+  "code": 5,
+  "name": "1.5",
+  "notes": "A chuva prevista nas rotas, no despertador e no mapa continua funcionando quando o servidor é recusado pela fonte."
 }

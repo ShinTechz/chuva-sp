@@ -44,3 +44,21 @@ test('despertador: chuva de mentira é dita como mentira; sem previsão os minut
   const blind = wakeUp(await planTrip({ from: a, to: b, mode: 'auto', period: 'agora', inMin: 40 }));
   assert.deepEqual([blind.minutes, blind.title], [null, 'Previsão fora do ar']);
 });
+
+test('fonte recusou o servidor: ele pede a malha ao aparelho, usa e não guarda para os outros', async () => {
+  const { wakeUp } = await import('../lib/wake.js');
+  const a = [-46.3712, -23.9512], b = [-46.3712, -23.9712];
+  const trip = { from: a, to: b, mode: 'auto', period: 'agora', inMin: 40, wait: 2 };
+  only(() => ({ body: { trip: { ...direct.body.trip, legs: [{ shape: encode([a, b]), maneuvers: [] }] } } }));
+  const { direct: ask } = await planTrip({ ...trip, ask: true });
+  const q = new URL(ask.grid).searchParams;
+  assert.ok(q.get('longitude').startsWith('-46.37,-46.37,')); // posição arredondada, nunca a exata
+  const start = Math.floor(Date.now() / 3600_000) * 3600_000 - 3 * 3600_000;
+  const time = Array.from({ length: 24 }, (_, i) => new Date(start + i * 3600_000).toISOString().slice(0, 16));
+  const grid = q.get('latitude').split(',').map(() => ({ hourly: { time, precipitation_best_match: time.map(() => 12), precipitation_probability_best_match: time.map(() => 90) } }));
+  const wet = await planTrip({ ...trip, found: { grid } });
+  assert.equal(wet.wet, true);
+  assert.equal(wakeUp(wet).title, 'Chuva no caminho');
+  assert.equal((await planTrip(trip)).wet, null);
+  assert.equal((await planTrip({ ...trip, found: { grid: grid.slice(1) } })).wet, null); // malha que não confere é descartada
+});

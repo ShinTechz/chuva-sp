@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from './api.js';
+import { fetchRoute } from './direct.js';
 import { progress, snap, speech, track } from './nav.js';
 import { Device, native } from './server.js';
 
@@ -41,7 +41,7 @@ export function useNavigation() {
     const reroute = async (pos) => {
       asked = Date.now(); setBusy(true);
       try {
-        const plan = await api(`/api/route?from=${pos.map((n) => n.toFixed(6))}&to=${to.coords}&mode=${mode}&period=agora`, { timeoutMs: 35_000 });
+        const plan = await fetchRoute(`/api/route?from=${pos.map((n) => n.toFixed(6))}&to=${to.coords}&mode=${mode}&period=agora`, { timeoutMs: 35_000 });
         if (alive) { if (!mute.current) say('Rota recalculada'); setTrip({ route: plan.routes[0], hazards: plan.hazards, to, mode }); }
       } catch { /* sem rede: segue na rota antiga e tenta de novo na próxima leitura */ } finally { if (alive) setBusy(false); }
     };

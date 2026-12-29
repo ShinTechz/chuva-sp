@@ -20,8 +20,10 @@ import android.os.Vibrator;
 import android.provider.Settings;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
 import org.json.JSONObject;
 
@@ -81,7 +83,7 @@ public class AlarmService extends Service {
             for (int i = 0; i < TRIES && r == null; i++) {
                 try {
                     if (i > 0) Thread.sleep(RETRY_MS);
-                    r = get(url + "&in=" + Math.max(0, Math.min(180, (Alarms.prefs(this).getLong("wakeAt", 0) - System.currentTimeMillis()) / 60_000)));
+                    r = ask(url + "&in=" + Math.max(0, Math.min(180, (Alarms.prefs(this).getLong("wakeAt", 0) - System.currentTimeMillis()) / 60_000)));
                 } catch (Exception e) {
                     android.util.Log.w("Chuva", "conferência falhou", e);
                 }
@@ -97,14 +99,34 @@ public class AlarmService extends Service {
         }).start();
     }
 
-    private static JSONObject get(String url) throws Exception {
+    /** Quando a fonte da previsão recusa o servidor, ele devolve em direct o endereço para o aparelho perguntar. */
+    private static JSONObject ask(String url) throws Exception {
+        JSONObject first = new JSONObject(call(url + "&direct=1", null));
+        if (!first.has("direct")) return first;
+        String body = null;
+        try {
+            body = "{\"grid\":" + call(first.getJSONObject("direct").getString("grid"), null) + "}";
+        } catch (Exception e) {
+            android.util.Log.w("Chuva", "previsão direta falhou", e);
+        }
+        return new JSONObject(call(url, body));
+    }
+
+    private static String call(String url, String body) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(15_000);
         c.setReadTimeout(75_000); // o servidor gratuito dorme e leva até 1 minuto para acordar
         try {
+            if (body != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("content-type", "application/json");
+                try (OutputStream out = c.getOutputStream()) {
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+            }
             if (c.getResponseCode() != 200) throw new IOException("HTTP " + c.getResponseCode());
             try (InputStream in = c.getInputStream(); Scanner s = new Scanner(in, "UTF-8").useDelimiter("\\A")) {
-                return new JSONObject(s.next());
+                return s.next();
             }
         } finally {
             c.disconnect();

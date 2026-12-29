@@ -44,9 +44,9 @@ export async function loadSources(region) {
 }
 
 /** Zonas do mapa para o estado: chuva e calor previstos em cada ponto da malha. A chuva medida fica nos pluviômetros, sem misturar. */
-export async function zones(periodId) {
-  const grid = await loadStateGrid();
-  if (!grid.data) return null;
+export async function zones(periodId, found) {
+  const grid = orDirect(await loadStateGrid(), found?.grid, (raw) => parseGrid(statePoints, raw));
+  if (!grid.data) return { direct: { grid: gridUrl(state, statePoints, 2) } };
   const w = periodWindow(grid.data[0].hours, periodId, nowLocalIn(state.timezone));
   return { period: periodId, outline: stateOutline, points: summarizeGrid(grid.data, w.hours.map((h) => h.time)), fetchedAt: new Date(grid.fetchedAt).toISOString() };
 }
@@ -68,9 +68,9 @@ function weatherNow(region, forecast) {
 }
 
 /** Previsão da cidade; se ela falhar, a malha do estado cobre (mais grossa), para o risco não virar "nenhum" em silêncio. */
-async function forecastOr(region, forecast) {
+async function forecastOr(region, forecast, stateGrid) {
   if (forecast.data) return forecast;
-  const g = await loadStateGrid();
+  const g = stateGrid || await loadStateGrid();
   if (!g.data) return forecast;
   const zones = Object.fromEntries(region.zones.map((z) => [z.id, { current: null, hours: nearestGridPoint(g.data, z.coords).hours }]));
   return { ...forecast, fetchedAt: g.fetchedAt, data: { modelNote: 'malha do estado', zones } };
@@ -80,17 +80,27 @@ async function forecastOr(region, forecast) {
  * O Open-Meteo recusa servidores que dividem endereço, como o do Render. Aí `direct` diz ao aparelho o que perguntar, e ele manda em `found`.
  * O que vem do aparelho só vale para a resposta dele: nunca entra no cache nem no banco.
  */
+const HOUR = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
+/** O pedido mais longo tem 8 dias de horas (192): série maior ou com hora torta não veio do Open-Meteo. */
+const plausible = (found) => [].concat(found).every(({ hourly: { time } }) => time.length <= 200 && time.every((t) => HOUR.test(t)));
 const fromDevice = (found, parse) => {
   if (!found) return null;
-  try { return { data: parse(found), fetchedAt: Date.now(), stale: false, error: null }; } catch { return null; }
+  try { return plausible(found) && { data: parse(found), fetchedAt: Date.now(), stale: false, error: null }; } catch { return null; }
 };
 export const orDirect = (source, found, parse) => ((!source.data || source.stale) && fromDevice(found, parse)) || source;
-const missing = (source) => !source.data || source.stale;
+export const missing = (source) => !source.data || source.stale;
 
-export async function conditions(region, periodId, at = region.center, found = {}) {
+/** Pontos da malha que cobrem uma viagem: as duas pontas (a cerca de 1 km, a posição exata não sai) e o estado no meio do caminho. */
+export function tripPoints(from, to) {
+  const box = [0, 1].map((i) => [Math.min(from[i], to[i]) - 0.4, Math.max(from[i], to[i]) + 0.4]);
+  return [...[from, to].map((p) => p.map((n) => +n.toFixed(2))), ...statePoints.filter((p) => box.every(([a, b], i) => p[i] >= a && p[i] <= b))];
+}
+
+/** `stateGrid`: a malha do estado já resolvida por quem chama; sem ela, vale a do cache. */
+export async function conditions(region, periodId, at = region.center, found = {}, stateGrid = null) {
   const { forecast: cached, tide, gauges, grid, alerts } = await loadSources(region);
   const own = orDirect(cached, found.forecast, (raw) => parseForecast(region, raw));
-  const forecast = await forecastOr(region, own);
+  const forecast = await forecastOr(region, own, stateGrid);
   const nowLocal = nowLocalIn(region.timezone);
   const reports = reportStore.list(region.id);
   const hazards = buildHazards({ region, forecast: forecast.data, gauges: gauges.data, reports, periodId, nowLocal });
@@ -101,7 +111,7 @@ export async function conditions(region, periodId, at = region.center, found = {
   const rainGrid = grid.data && anyWindow ? summarizeGrid(grid.data, anyWindow.hours.map((h) => h.time)) : null;
   // o ponto da malha mais perto da pessoa (ou do centro): o pior da região inteira trazia chuva da serra para a cidade
   const near = at.map((n) => +n.toFixed(2)); // ~1 km: a posição exata não sai para o Open-Meteo
-  const spotGrid = orDirect(grid.data ? grid : await loadStateGrid(), found.spot, (raw) => parseGrid([near], raw));
+  const spotGrid = orDirect(grid.data ? grid : stateGrid || await loadStateGrid(), found.spot, (raw) => parseGrid([near], raw));
   const spot = nearestGridPoint(spotGrid.data, at);
   const direct = { ...(missing(own) && { forecast: forecastUrl(region) }), ...(missing(spotGrid) && { spot: gridUrl(region, [near]) }) };
   return {

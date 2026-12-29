@@ -108,3 +108,12 @@ test('cache: limite estourado (429) descansa mesmo sem dado', async () => {
   await c.get('k', 1000, load);
   assert.equal(calls, 2);
 });
+
+test('cache: recusas também respeitam o teto de chaves', async () => {
+  const c = createCache(() => 0);
+  let calls = 0;
+  const load = async () => { calls++; throw Object.assign(new Error('HTTP 429'), { status: 429 }); };
+  for (let i = 0; i <= 2000; i++) await c.get(`k${i}`, 1000, load);
+  await c.get('k0', 1000, load); // a mais antiga saiu, então busca de novo
+  assert.equal(calls, 2002);
+});

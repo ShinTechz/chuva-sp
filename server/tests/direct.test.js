@@ -47,9 +47,24 @@ test('com o servidor recusado, a previsão que o aparelho buscou completa a resp
 });
 
 test('dado torto do aparelho não derruba a resposta', async () => {
-  for (const found of [{ tempo: 1, spot: 'x', forecast: [{}] }, null]) {
+  const long = openMeteo('http://x/?hourly=precipitation&latitude=1');
+  long.hourly.time = Array(5000).fill(long.hourly.time[0]);
+  for (const found of [{ tempo: 1, spot: 'x', forecast: [{}] }, { tempo: long, spot: long }, null]) {
     const r = await fetch(PATH, { method: 'POST', body: JSON.stringify(found) });
     assert.equal(r.status, 200);
-    assert.equal((await r.json()).now, null);
+    const body = await r.json();
+    assert.equal(body.now, null);
+    assert.equal(body.hourly, null);
   }
+});
+
+test('zonas do mapa: recusado, o servidor diz o que buscar e monta com o que o aparelho trouxe', async () => {
+  const url = PATH.replace('conditions', 'zones');
+  const bare = await fetch(url);
+  assert.equal(bare.status, 502);
+  const { direct } = await bare.json();
+  const full = await fetch(url, { method: 'POST', body: JSON.stringify({ grid: openMeteo(direct.grid) }) });
+  assert.equal(full.status, 200);
+  assert.equal((await full.json()).points[0].peak, 30);
+  assert.equal((await fetch(url)).status, 502);
 });
