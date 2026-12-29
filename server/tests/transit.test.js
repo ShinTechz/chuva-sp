@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fromItinerary } from '../sources/transit.js';
+import { fromItinerary, usable } from '../sources/transit.js';
 
 const p = (name) => ({ name });
 const geo = { legGeometry: { points: 'bomul@nt}jwAiF[ax@aFm@A', precision: 6 } };
@@ -19,6 +19,9 @@ test('transporte público: horários de São Paulo, espera no tempo total e metr
   assert.equal(r.streets.length, 2);
   assert.equal(r.legs[2].to, 'o destino');
   assert.ok(r.steps.every((s) => s.at < r.coords.length));
+  const change = { ...it, legs: [it.legs[1], { ...it.legs[0], legGeometry: { points: '' } }, it.legs[2]] }; // baldeação dentro da estação
+  assert.ok(usable(change) && fromItinerary(change, 0).coords.length);
+  assert.ok(!usable({ legs: [{ ...it.legs[1], legGeometry: null }] }));
   assert.match(r.steps[1].text, /Pegue 927, sentido PONTA DA PRAIA, às 06:42/);
   assert.equal(fromItinerary(it, 0, Date.parse('2026-12-29T10:15:00Z')).durationS, 36 * 60); // chegar até 07:15: conta desde a saída, 06:39
 });

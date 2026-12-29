@@ -17,6 +17,7 @@ import { planTrip } from './trip.js';
 const byDevice = createRateLimiter({ max: config.reports.maxPerDevice, windowMs: config.reports.windowMs, minIntervalMs: config.reports.minIntervalMs });
 const byIp = createRateLimiter({ max: config.reports.maxPerIp, windowMs: config.reports.windowMs });
 const directByIp = createRateLimiter({ max: 200, windowMs: config.reports.windowMs }); // folgado: operadora de celular põe muita gente no mesmo IP
+const searchesByIp = createRateLimiter({ max: 600, windowMs: config.reports.windowMs });
 const votesByIp = createRateLimiter({ max: config.reports.maxVotesPerIp, windowMs: config.reports.windowMs });
 // o aparelho inventa o próprio id, então o voto conta por rede. Só o resumo com chave vai para o banco, nunca o IP.
 const voterOf = (ip) => createHmac('sha256', db.secret()).update(ip).digest('hex').slice(0, 16);
@@ -130,6 +131,7 @@ const ROUTES = {
     const text = (q.get('q') || '').trim();
     if (text.length < 3 || text.length > 120) return fail(res, 400, 'Digite de 3 a 120 caracteres.');
     // ~1 km de precisão basta para ordenar, e a posição exata não sai para o serviço de busca
+    if (!allow(res, 'Muitas buscas seguidas.', [[searchesByIp, clientIp(req)]])) return;
     const at = parseCoords(q.get('at'))?.map((n) => +n.toFixed(2)) || region.center;
     const asked = q.has('asked');
     const r = await cache.get(`geo:${region.id}:${at}:${text.toLowerCase()}`, config.ttl.geocode, () => geocode(region, text, at, asked));
@@ -139,6 +141,7 @@ const ROUTES = {
 
   // o Photon recusa alguns servidores: aí o aparelho pergunta a ele (`direct`) e manda a resposta para ordenar aqui
   'POST /api/geocode': async ({ req, res, region }) => {
+    if (!allow(res, 'Muitas buscas seguidas.', [[searchesByIp, clientIp(req)]])) return;
     const { q, at, found } = await readBody(req, 200_000);
     const coords = parseCoords(at) || region.center;
     if (typeof q !== 'string' || q.length < 3 || q.length > 120 || !Array.isArray(found) || found.length > 2) return fail(res, 400, 'Busca inválida.');
