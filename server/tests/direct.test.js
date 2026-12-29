@@ -49,7 +49,10 @@ test('com o servidor recusado, a previsão que o aparelho buscou completa a resp
 test('dado torto do aparelho não derruba a resposta', async () => {
   const long = openMeteo('http://x/?hourly=precipitation&latitude=1');
   long.hourly.time = Array(5000).fill(long.hourly.time[0]);
-  for (const found of [{ tempo: 1, spot: 'x', forecast: [{}] }, { tempo: long, spot: long }, null]) {
+  const hidden = openMeteo('http://x/?hourly=precipitation&latitude=1'); // série longa escondida no nome de um modelo
+  hidden.hourly.time_best_match = long.hourly.time;
+  hidden.hourly.precipitation_best_match = long.hourly.time.map(() => 1);
+  for (const found of [{ tempo: 1, spot: 'x', forecast: [{}] }, { tempo: long, spot: long }, { tempo: hidden, spot: hidden }, null]) {
     const r = await fetch(PATH, { method: 'POST', body: JSON.stringify(found) });
     assert.equal(r.status, 200);
     const body = await r.json();

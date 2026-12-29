@@ -1,5 +1,6 @@
 import { config } from './config.js';
 import { nearestGridPoint } from './lib/geo.js';
+import { mergeModels } from './lib/models.js';
 import { buildHazards, nowLocalIn, periodWindow } from './lib/risk.js';
 import { newsStatus } from './news.js';
 import { hasFloodData, newsAt, riverLevels, state, stateOutline, statePoints } from './regions/index.js';
@@ -80,9 +81,10 @@ async function forecastOr(region, forecast, stateGrid) {
  * O Open-Meteo recusa servidores que dividem endereço, como o do Render. Aí `direct` diz ao aparelho o que perguntar, e ele manda em `found`.
  * O que vem do aparelho só vale para a resposta dele: nunca entra no cache nem no banco.
  */
-const HOUR = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
-/** O pedido mais longo tem 8 dias de horas (192): série maior ou com hora torta não veio do Open-Meteo. */
-const plausible = (found) => [].concat(found).every(({ hourly: { time } }) => time.length <= 200 && time.every((t) => HOUR.test(t)));
+const HOUR = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/, DAY = /^\d{4}-\d\d-\d\d$/;
+/** O pedido mais longo tem 8 dias de horas (192): série maior ou com hora torta não veio do Open-Meteo. Confere depois de juntar os modelos, que é o que o cálculo lê. */
+const series = (block, format) => { const { time } = mergeModels(block); return Array.isArray(time) && time.length <= 200 && time.every((t) => format.test(t)); };
+const plausible = (found) => [].concat(found).every(({ hourly, daily }) => series(hourly, HOUR) && (!daily || series(daily, DAY)));
 const fromDevice = (found, parse) => {
   if (!found) return null;
   try { return plausible(found) && { data: parse(found), fetchedAt: Date.now(), stale: false, error: null }; } catch { return null; }
