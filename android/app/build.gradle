@@ -31,8 +31,8 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // a chave é a deste PC (~/.android/debug.keystore), a mesma da primeira versão: com outra, o Android recusa a atualização
+            signingConfig signingConfigs.debug
         }
     }
 }

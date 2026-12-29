@@ -56,3 +56,10 @@ test('endereço colado: CEP não vira número da casa e a cidade escrita vale', 
   assert.equal(houseNumberOf(cleanAddress('Rua XV de Novembro, 100 - Centro, Santos - SP, 11010-150')), '100');
   assert.equal(cityInAddress('Avenida São Paulo'), null);
 });
+
+test('endereço só com vírgulas e espaços não trava o servidor', () => {
+  const t = performance.now();
+  assert.equal(cleanAddress(`Rua A${' , '.repeat(38)}x`), `Rua A${' ,'.repeat(38)} x`);
+  assert.equal(cleanAddress('Rua A , - / '), 'Rua A');
+  assert.ok(performance.now() - t < 100);
+});

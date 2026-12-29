@@ -13,10 +13,12 @@ if (i > 0) {
   writeFileSync(INFO, `${JSON.stringify({ code, name: `1.${code}`, notes }, null, 2)}\n`);
 }
 console.log(`[android] servidor: ${server}`);
+// o publicado sai sem modo de depuração; o de teste (servidor local) fica com ele
+const variant = process.env.VITE_SERVER ? 'debug' : 'release', built = `android/app/build/outputs/apk/${variant}/app-${variant}.apk`;
 const run = (command, cwd = '.') => execSync(command, { cwd, stdio: 'inherit', env: { ...process.env, VITE_SERVER: server } });
 run('npx vite build');
 run('npx cap sync android');
-run(process.platform === 'win32' ? '.\\gradlew.bat assembleDebug' : './gradlew assembleDebug', 'android');
+run(`${process.platform === 'win32' ? '.\\gradlew.bat' : './gradlew'} assemble${variant === 'debug' ? 'Debug' : 'Release'}`, 'android');
 // o APK de teste (servidor local) não vai para release/
-if (!process.env.VITE_SERVER) copyFileSync('android/app/build/outputs/apk/debug/app-debug.apk', APK);
-console.log(`[android] pronto: ${process.env.VITE_SERVER ? 'android/app/build/outputs/apk/debug/app-debug.apk' : APK}`);
+if (!process.env.VITE_SERVER) copyFileSync(built, APK);
+console.log(`[android] pronto: ${process.env.VITE_SERVER ? built : APK}`);

@@ -41,7 +41,7 @@ export function houseNumberOf(q) {
 }
 
 /** Tira do endereço colado o que confunde a busca: CEP (o começo dele parecia número da casa), sigla do estado e país. */
-export const cleanAddress = (q) => String(q).replace(/\b\d{5}-?\d{3}\b/g, '').replace(/([,\-–/]\s*)(SP|Brasil|Brazil)\s*(?=$|[,\-–/])/gi, '$1').replace(/(\s*[,\-–/]\s*)+$/, '').replace(/\s+/g, ' ').trim();
+export const cleanAddress = (q) => String(q).replace(/\b\d{5}-?\d{3}\b/g, '').replace(/([,\-–/]\s*)(SP|Brasil|Brazil)\s*(?=$|[,\-–/])/gi, '$1').replace(/[\s,\-–/]+$/, '').replace(/\s+/g, ' ').trim();
 
 /** Cidade escrita depois da rua ("Rua X, 10 - Bairro, São Paulo"): vale mais que a proximidade. */
 export function cityInAddress(q) {
