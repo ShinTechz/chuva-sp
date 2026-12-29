@@ -132,3 +132,11 @@ test('GET /api/alarm valida a viagem, e só o app do celular pode chamar de outr
   assert.deepEqual(await from('https://localhost', 'OPTIONS'), [204, 'https://localhost']);
   assert.deepEqual(await from('https://outro.site'), [200, null]);
 });
+
+// fica por último: gasta o limite de buscas da rede local
+test('busca tem limite por rede, ao digitar (GET) e pelo aparelho (POST)', async () => {
+  let last;
+  for (let i = 0; i < 601 && last !== 429; i++) last = (await call('/api/geocode', { body: { q: 'a' } })).status;
+  assert.equal(last, 429);
+  assert.equal((await call('/api/geocode?q=avenida')).status, 429);
+});

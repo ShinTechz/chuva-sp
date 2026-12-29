@@ -127,7 +127,7 @@ const ROUTES = {
 
   'GET /api/history': ({ res, region }) => json(res, 200, { rows: db.history(region.id), totals: db.totals() }),
 
-  'GET /api/geocode': async ({ res, q, region }) => {
+  'GET /api/geocode': async ({ req, res, q, region }) => {
     const text = (q.get('q') || '').trim();
     if (text.length < 3 || text.length > 120) return fail(res, 400, 'Digite de 3 a 120 caracteres.');
     // ~1 km de precisão basta para ordenar, e a posição exata não sai para o serviço de busca

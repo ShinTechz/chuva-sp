@@ -27,7 +27,7 @@ async function handle(req, res) {
 const server = http.createServer((req, res) => {
   handle(req, res).catch((e) => {
     if (e instanceof ValidationError) return fail(res, e.status, e.message);
-    console.error('[erro]', req.method, req.url, e);
+    console.error('[erro]', req.method, req.url.split('?')[0], e); // sem a consulta: ela traz busca e coordenadas
     if (!res.headersSent) fail(res, 500, 'Erro interno. Veja o terminal do servidor.');
   });
 });
