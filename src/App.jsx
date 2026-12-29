@@ -255,6 +255,7 @@ export default function App() {
     try { const { place } = await myPlace(); setReportPoint(place.coords); setOpen('report'); } catch { say('Não sabemos sua posição exata. Marque no mapa.'); }
   };
   const vote = async (id, still) => {
+    say('Enviando sua resposta…');
     try {
       const v = await api('/api/reports/vote', { method: 'POST', body: { id, still }, headers: { 'x-device-id': deviceId() } });
       setReports((rs) => [...rs.filter((r) => r.id !== id), ...(v.removed ? [] : [v.report])]);

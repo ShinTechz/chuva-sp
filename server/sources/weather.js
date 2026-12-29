@@ -1,15 +1,19 @@
 import { fetchJson, SourceError } from '../lib/http.js';
 import { MODELS, mergeModels } from '../lib/models.js';
 
-/** Tempo agora, próximas horas e 8 dias num ponto (Open-Meteo), para o cartão da tela inicial. */
-export async function getWeather([lon, lat], timezone) {
+export function weatherUrl([lon, lat], timezone) {
   const q = new URLSearchParams({
     latitude: lat, longitude: lon, timezone, forecast_days: 8,
     current: 'temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day',
     hourly: 'temperature_2m,precipitation_probability,wind_speed_10m,weather_code,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min',
   });
-  const r = await fetchJson('Open-Meteo', `https://api.open-meteo.com/v1/forecast?${q}${MODELS}`, { timeoutMs: 10_000, retries: 1 });
+  return `https://api.open-meteo.com/v1/forecast?${q}${MODELS}`;
+}
+
+/** Tempo agora, próximas horas e 8 dias num ponto (Open-Meteo), para o cartão da tela inicial. */
+export const getWeather = async (at, timezone) => parseWeather(await fetchJson('Open-Meteo', weatherUrl(at, timezone), { timeoutMs: 10_000, retries: 1 }));
+export function parseWeather(r) {
   const c = r.current, h = mergeModels(r.hourly), d = mergeModels(r.daily);
   if (!c || !h?.time?.length || !d?.time?.length) throw new SourceError('Open-Meteo', 'tempo agora incompleto');
   return {

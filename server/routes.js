@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { conditions, zones } from './conditions.js';
+import { conditions, orDirect, zones } from './conditions.js';
 import { config } from './config.js';
 import { haversine } from './lib/geo.js';
 import { PERIODS } from './lib/periods.js';
@@ -9,7 +9,7 @@ import { createRateLimiter, validateReport } from './reports.js';
 import { appRelease, fail, json, networkOf, parseCoords, readBody } from './respond.js';
 import { geocode, nameOf, photonUrls, reverse, reverseUrl } from './sources/geocode.js';
 import { POI_Z, getPois } from './sources/poi.js';
-import { fromNow, getWeather } from './sources/weather.js';
+import { fromNow, getWeather, parseWeather, weatherUrl } from './sources/weather.js';
 import { wakeUp } from './lib/wake.js';
 import { cache, db, reports } from './store.js';
 import { planTrip } from './trip.js';
@@ -35,6 +35,18 @@ const deviceOf = (req) => { const d = String(req.headers['x-device-id'] || '').s
 /** Período da consulta ("agora" se não vier), ou null se não existe. */
 const periodOf = (q) => { const id = q.get('period') || 'agora'; return Object.hasOwn(PERIODS, id) ? id : null; };
 const badPeriod = (res) => fail(res, 400, `Período inválido. Use ${Object.keys(PERIODS).join(', ')}.`);
+
+/** `found`: o que o aparelho buscou no Open-Meteo quando ele recusou o servidor. */
+async function sendConditions(res, q, region, period, found = {}) {
+  const at = parseCoords(q.get('at'));
+  const spot = at && cityAt(at) === region.id ? at : region.center;
+  // ~1 km basta para o tempo, e a posição exata não sai para o Open-Meteo
+  const near = spot.map((n) => +n.toFixed(2));
+  const [c, cached] = await Promise.all([conditions(region, period, spot, found || {}), cache.get(`forecast:tempo:${near}`, config.ttl.forecast, () => getWeather(near, region.timezone))]);
+  const w = orDirect(cached, found?.tempo, parseWeather);
+  const direct = { ...c.direct, ...((!w.data || w.stale) && { tempo: weatherUrl(near, region.timezone) }) };
+  return json(res, 200, { ...c, direct, now: w.data && fromNow(w.data, c.nowLocal), hazards: c.hazards.map((h) => ({ ...h, poly: undefined })) }); // os contornos já vão em /api/region
+}
 
 /** Origem, destino e modo de uma rota; responde o erro e devolve null se algo não serve. */
 function endsOf(q, res) {
@@ -65,12 +77,12 @@ const ROUTES = {
   'GET /api/conditions': async ({ res, q, region }) => {
     const period = periodOf(q);
     if (!period) return badPeriod(res);
-    const at = parseCoords(q.get('at'));
-    const spot = at && cityAt(at) === region.id ? at : region.center;
-    // ~1 km basta para o tempo, e a posição exata não sai para o Open-Meteo
-    const near = spot.map((n) => +n.toFixed(2));
-    const [c, w] = await Promise.all([conditions(region, period, spot), cache.get(`forecast:tempo:${near}`, config.ttl.forecast, () => getWeather(near, region.timezone))]);
-    return json(res, 200, { ...c, now: w.data && fromNow(w.data, c.nowLocal), hazards: c.hazards.map((h) => ({ ...h, poly: undefined })) }); // os contornos já vão em /api/region
+    return sendConditions(res, q, region, period);
+  },
+  'POST /api/conditions': async ({ req, res, q, region }) => {
+    const period = periodOf(q);
+    if (!period) return badPeriod(res);
+    return sendConditions(res, q, region, period, await readBody(req, 300_000));
   },
 
   'GET /api/zones': async ({ res, q }) => {

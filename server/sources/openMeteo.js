@@ -10,14 +10,17 @@ function validateHourly(source, hourly, fields) {
   }
 }
 
-/** Previsão horária por zona da região. Horários locais (America/Sao_Paulo) sem offset. */
-export async function getForecast(region) {
+export function forecastUrl(region) {
   const lat = region.zones.map((z) => z.coords[1]).join(',');
   const lon = region.zones.map((z) => z.coords[0]).join(',');
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+  return `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     `&hourly=precipitation,precipitation_probability,weather_code&current=precipitation,weather_code,temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m` +
     `&timezone=${encodeURIComponent(region.timezone)}&forecast_days=3&past_hours=1${MODELS}`;
-  const raw = await fetchJson('Open-Meteo', url);
+}
+
+/** Previsão horária por zona da região. Horários locais (America/Sao_Paulo) sem offset. */
+export const getForecast = async (region) => parseForecast(region, await fetchJson('Open-Meteo', forecastUrl(region)));
+export function parseForecast(region, raw) {
   const list = (Array.isArray(raw) ? raw : [raw]).map((r) => ({ ...r, hourly: mergeModels(r.hourly) }));
   if (list.length !== region.zones.length) throw new SourceError('Open-Meteo', 'número de zonas na resposta não confere');
   const zones = {};

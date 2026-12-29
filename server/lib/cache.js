@@ -39,6 +39,8 @@ export function createCache(now = () => Date.now(), { file = null, keep = () => 
           hit.failed = { at: now(), error: e.message };
           return { data: hit.data, fetchedAt: hit.fetchedAt, stale: true, error: e.message };
         }
+        // limite estourado: descansa mesmo sem dado, senão cada pedido gasta mais do limite
+        if (e.status === 429) store.set(key, { data: null, fetchedAt: null, expiresAt: 0, failed: { at: now(), error: e.message } });
         return { data: null, fetchedAt: null, stale: true, error: e.message };
       } finally {
         inflight.delete(key);

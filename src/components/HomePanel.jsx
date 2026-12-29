@@ -5,6 +5,7 @@ import History from './History.jsx';
 import Icon from './Icon.jsx';
 import LivePanel from './LivePanel.jsx';
 import PeriodChips from './PeriodChips.jsx';
+import Retry from './Retry.jsx';
 import WeatherCard from './WeatherCard.jsx';
 import { relTime, updated } from '../lib/format.js';
 
@@ -33,7 +34,7 @@ export default function HomePanel({ city, conditions, measurements, summary, pla
         {state === 'loading' ? <div aria-busy="true"><div className="skel skel--title" /><div className="skel skel--strip" /></div> : (
           <>
             {cond?.now ? <WeatherCard weather={cond.now} nowLocal={cond.nowLocal} /> : (
-              <div className="note note--error" role="alert"><p>{error || 'A previsão não respondeu agora.'}</p><button type="button" className="btn btn--soft" onClick={reload}>Tentar de novo</button></div>
+              <div className="note note--error" role="alert"><p>{error || 'A previsão não respondeu agora.'}</p><Retry onRetry={reload} /></div>
             )}
             {answer && (
               <p className="wx__tip"><Icon name={answer.icon} size={22} /><span><strong>{answer.title}.</strong> {answer.action}{measured && <small>{measured.text}. {measured.name}, {updated(measured.at, now)}.</small>}</span></p>
@@ -48,12 +49,12 @@ export default function HomePanel({ city, conditions, measurements, summary, pla
       <PeriodChips {...chips} title="Previsão do mapa: para quando?" />
       <Collapse
         title="Ruas que já alagaram"
-        summary={state === 'loading' ? 'Carregando…' : (state === 'error' && !cond) || (cond && !cond.forecast && !flooded) ? 'Previsão indisponível agora' : flooded || risky ? `${flooded ? `${flooded} alagada${flooded > 1 ? 's' : ''} agora, ` : ''}${risky} com chuva forte medida ou prevista` : 'Nenhuma com chuva forte medida ou prevista'}
+        summary={state === 'loading' ? 'Carregando…' : !cond || (!cond.forecast && !flooded) ? 'Previsão indisponível agora' : flooded || risky ? `${flooded ? `${flooded} alagada${flooded > 1 ? 's' : ''} agora, ` : ''}${risky} com chuva forte medida ou prevista` : 'Nenhuma com chuva forte medida ou prevista'}
         icon={<Icon name={flooded ? 'flood' : risky ? 'risk' : 'check'} size={26} />}
         tone={flooded ? 'flood' : risky ? 'risk' : null}>
-        {state === 'error' && !cond ? (
-          <div className="note note--error" role="alert"><p>{error}</p><button type="button" className="btn btn--soft" onClick={reload}>Tentar de novo</button></div>
-        ) : state === 'loading' ? <div className="skel skel--row" aria-busy="true" /> : (
+        {state === 'loading' ? <div className="skel skel--row" aria-busy="true" /> : !cond ? (
+          <div className="note note--error" role="alert"><p>{error}</p><Retry onRetry={reload} /></div>
+        ) : (
           <HazardList key={city.id} city={city.name} hazards={cond.hazards} onFocus={(h) => { onShow({ coords: h.coords }); }} />
         )}
       </Collapse>

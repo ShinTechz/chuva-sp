@@ -21,10 +21,11 @@ export function gridPoints(region) {
   return pts;
 }
 
-export async function getRainGrid(region, pts = gridPoints(region), days = 3) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${pts.map((p) => p[1]).join(',')}&longitude=${pts.map((p) => p[0]).join(',')}` +
+export const gridUrl = (region, pts, days = 3) => `https://api.open-meteo.com/v1/forecast?latitude=${pts.map((p) => p[1]).join(',')}&longitude=${pts.map((p) => p[0]).join(',')}` +
     `&hourly=precipitation,precipitation_probability,temperature_2m,relative_humidity_2m&timezone=${encodeURIComponent(region.timezone)}&forecast_days=${days}${MODELS}`;
-  const raw = await fetchJson('Open-Meteo (grade)', url, { timeoutMs: 25_000 });
+/** Cada ponto conta como uma consulta: repetir na hora depois de um 429 só estoura mais o limite por minuto. */
+export const getRainGrid = async (region, pts = gridPoints(region), days = 3) => parseGrid(pts, await fetchJson('Open-Meteo (grade)', gridUrl(region, pts, days), { timeoutMs: 25_000, retries: 0 }));
+export function parseGrid(pts, raw) {
   const list = (Array.isArray(raw) ? raw : [raw]).map((r) => ({ ...r, hourly: mergeModels(r.hourly) }));
   if (list.length !== pts.length) throw new SourceError('Open-Meteo (grade)', 'número de pontos na resposta não confere');
   return list.map((r, i) => {

@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
+/** Quando o Open-Meteo recusa o servidor, `direct` traz o que falta: o aparelho busca e o servidor refaz a conta com isso. */
+async function withDirect(path, c) {
+  const found = {};
+  await Promise.allSettled(Object.entries(c.direct || {}).map(async ([k, url]) => {
+    const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (r.ok) found[k] = await r.json();
+  }));
+  return Object.keys(found).length ? api(path, { method: 'POST', body: found }).catch(() => c) : c;
+}
+
 /** Situação da cidade (previsão, ruas, avisos, relatos) no período, atualizada de 5 em 5 min. `at`: "lon,lat" da pessoa, ou vazio. */
 export function useConditions(regionId, period, at) {
   const [cond, setCond] = useState(null);
@@ -15,9 +25,10 @@ export function useConditions(regionId, period, at) {
     const newCity = !wanted.current.startsWith(`${regionId}:`);
     wanted.current = key;
     if (newCity) { setCond(null); setReports([]); }
-    setState((s) => (s === 'ok' && !newCity ? 'refreshing' : 'loading'));
+    setState((s) => (s === 'loading' || newCity ? 'loading' : 'refreshing'));
     try {
-      const c = await api(`/api/conditions?region=${regionId}&period=${period}${at && `&at=${at}`}`);
+      const path = `/api/conditions?region=${regionId}&period=${period}${at && `&at=${at}`}`;
+      const c = await withDirect(path, await api(path));
       if (wanted.current !== key) return; // resposta de outra cidade ou período
       setCond(c); setReports(c.reports); setState('ok'); setError('');
     } catch (e) { if (wanted.current !== key) return; setError(e.message); setState('error'); }

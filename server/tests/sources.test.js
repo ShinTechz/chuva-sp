@@ -96,3 +96,15 @@ test('cache em disco: guarda só as chaves permitidas e volta depois de reinicia
   assert.deepEqual((await b.get('grid:sp', 9000, async () => { throw new Error('não deveria buscar'); })).data, [1]);
   rmSync(file);
 });
+
+test('cache: limite estourado (429) descansa mesmo sem dado', async () => {
+  let t = 0, calls = 0;
+  const c = createCache(() => t);
+  const load = async () => { calls++; throw Object.assign(new Error('HTTP 429'), { status: 429 }); };
+  await c.get('k', 1000, load);
+  assert.deepEqual(await c.get('k', 1000, load), { data: null, fetchedAt: null, stale: true, error: 'HTTP 429' });
+  assert.equal(calls, 1);
+  t = 30_001;
+  await c.get('k', 1000, load);
+  assert.equal(calls, 2);
+});

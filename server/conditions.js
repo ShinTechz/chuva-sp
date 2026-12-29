@@ -5,8 +5,8 @@ import { newsStatus } from './news.js';
 import { hasFloodData, newsAt, riverLevels, state, stateOutline, statePoints } from './regions/index.js';
 import { gaugesFor, getStateGauges, normalizeStations } from './sources/cemaden.js';
 import { alertsFor, getAlerts } from './sources/inmet.js';
-import { getForecast, getTide } from './sources/openMeteo.js';
-import { cityHours, getRainGrid, summarizeGrid } from './sources/rainGrid.js';
+import { forecastUrl, getForecast, getTide, parseForecast } from './sources/openMeteo.js';
+import { cityHours, getRainGrid, gridUrl, parseGrid, summarizeGrid } from './sources/rainGrid.js';
 import { exactPositions, getLevels, getRain, rainStations, riverStations } from './sources/sibh.js';
 import { cache, reports as reportStore } from './store.js';
 
@@ -76,8 +76,20 @@ async function forecastOr(region, forecast) {
   return { ...forecast, fetchedAt: g.fetchedAt, data: { modelNote: 'malha do estado', zones } };
 }
 
-export async function conditions(region, periodId, at = region.center) {
-  const { forecast: own, tide, gauges, grid, alerts } = await loadSources(region);
+/**
+ * O Open-Meteo recusa servidores que dividem endereço, como o do Render. Aí `direct` diz ao aparelho o que perguntar, e ele manda em `found`.
+ * O que vem do aparelho só vale para a resposta dele: nunca entra no cache nem no banco.
+ */
+const fromDevice = (found, parse) => {
+  if (!found) return null;
+  try { return { data: parse(found), fetchedAt: Date.now(), stale: false, error: null }; } catch { return null; }
+};
+export const orDirect = (source, found, parse) => ((!source.data || source.stale) && fromDevice(found, parse)) || source;
+const missing = (source) => !source.data || source.stale;
+
+export async function conditions(region, periodId, at = region.center, found = {}) {
+  const { forecast: cached, tide, gauges, grid, alerts } = await loadSources(region);
+  const own = orDirect(cached, found.forecast, (raw) => parseForecast(region, raw));
   const forecast = await forecastOr(region, own);
   const nowLocal = nowLocalIn(region.timezone);
   const reports = reportStore.list(region.id);
@@ -88,8 +100,12 @@ export async function conditions(region, periodId, at = region.center) {
   const anyWindow = Object.values(windows)[0];
   const rainGrid = grid.data && anyWindow ? summarizeGrid(grid.data, anyWindow.hours.map((h) => h.time)) : null;
   // o ponto da malha mais perto da pessoa (ou do centro): o pior da região inteira trazia chuva da serra para a cidade
-  const spot = nearestGridPoint(grid.data || (await loadStateGrid()).data, at);
+  const near = at.map((n) => +n.toFixed(2)); // ~1 km: a posição exata não sai para o Open-Meteo
+  const spotGrid = orDirect(grid.data ? grid : await loadStateGrid(), found.spot, (raw) => parseGrid([near], raw));
+  const spot = nearestGridPoint(spotGrid.data, at);
+  const direct = { ...(missing(own) && { forecast: forecastUrl(region) }), ...(missing(spotGrid) && { spot: gridUrl(region, [near]) }) };
   return {
+    direct,
     region: region.id,
     period: periodId,
     nowLocal,

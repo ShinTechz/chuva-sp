@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Retry from './Retry.jsx';
 import { api } from '../lib/api.js';
 import { clock, mm } from '../lib/format.js';
 
@@ -8,12 +9,12 @@ const day = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit',
 export default function History({ regionId, cityName, stamp }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const load = useCallback(() => {
-    api(`/api/history?region=${regionId}`).then((d) => { setData(d); setError(null); }, (e) => setError(e.message));
-  }, [regionId]);
-  useEffect(load, [load, stamp]);
+  const load = useCallback(() => (
+    api(`/api/history?region=${regionId}`).then((d) => { setData(d); setError(null); }, (e) => setError(e.message))
+  ), [regionId]);
+  useEffect(() => { load(); }, [load, stamp]);
 
-  if (error && !data) return <div className="note note--error" role="alert"><p>{error}</p><button type="button" className="btn btn--soft" onClick={load}>Tentar de novo</button></div>;
+  if (error && !data) return <div className="note note--error" role="alert"><p>{error}</p><Retry onRetry={load} /></div>;
   if (!data) return <div className="skel skel--row" aria-busy="true" />;
   return (
     <div className="lp">

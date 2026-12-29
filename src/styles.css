@@ -868,3 +868,7 @@ a.btn { text-decoration: none; }
 .warn__text strong { font-size: 17px; line-height: 1.25; }
 .app--route .warn { top: 150px; }
 @media (min-width: 900px) { .warn, .app--route .warn { top: 80px; left: 50%; right: auto; width: 420px; transform: translateX(calc(-50% - 218px)); } }
+
+/* "Tentar de novo": gira enquanto tenta e diz a hora em que tentou */
+.retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.retry [aria-busy="true"]::before { content: ''; width: 18px; height: 18px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: turn .8s linear infinite; }
