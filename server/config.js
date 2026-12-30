@@ -7,6 +7,7 @@ export const config = {
   trustProxy: process.env.TRUST_PROXY === '1', // na hospedagem: o IP de quem chama vem num cabeçalho do proxy
   offline: process.env.CHUVA_OFFLINE === '1', // testes: sobe a API sem buscar nada fora sozinha
   userAgent: 'chuva-sp/1.0 (+https://github.com/ShinTechz/chuva-sp)',
+  tomtomKey: process.env.TOMTOM_KEY || '', // sem a chave, os tempos são de rua livre e a tela diz isso
   ttl: {
     forecast: 30 * 60_000, // Open-Meteo atualiza o modelo de hora em hora
     tide: 60 * 60_000,

@@ -1,5 +1,5 @@
 {
-  "code": 7,
-  "name": "1.7",
-  "notes": "Se a previsão principal cair, as rotas, o despertador e o tempo agora usam uma segunda fonte, e o app avisa quando isso acontece."
+  "code": 8,
+  "name": "1.8",
+  "notes": "Trânsito nos tempos de carro, assim que o serviço for ligado; busca que não trava quando o serviço de endereços cai"
 }

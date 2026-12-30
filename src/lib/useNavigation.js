@@ -28,7 +28,8 @@ export function useNavigation() {
   const [follow, setFollow] = useState(true);
   const mute = useRef(false);
 
-  const start = (t) => { setNow(null); setError(''); setFollow(true); setTrip(t); if (!mute.current) say(t.route.steps[0].text); };
+  // a TomTom não permite usar o tempo dela na navegação: aqui vale o de rua livre
+  const start = (t) => { setNow(null); setError(''); setFollow(true); setTrip({ ...t, route: { ...t.route, durationS: t.route.freeS || t.route.durationS } }); if (!mute.current) say(t.route.steps[0].text); };
   const stop = useCallback(() => { setTrip(null); setNow(null); setBusy(false); }, []);
 
   const running = !!trip;

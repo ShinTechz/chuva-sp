@@ -68,7 +68,7 @@ Tudo abaixo foi testado de verdade em 16/12/2026, a partir do PC de desenvolvime
 | Overpass API | 502 por capacidade em várias tentativas | Instável para uso em tempo real. Trocado por recorte das ruas a partir dos tiles. |
 | Transitous (`api.transitous.org`, MOTIS) | **em uso** para ônibus, metrô e trem: horários programados da ARTESP e da SPTrans | Projeto comunitário e sem garantia. Pede uso não comercial, projeto de código aberto, contato no User-Agent, crédito visível e poucas consultas por dia. |
 | CGE (alagamentos da capital, quase em tempo real) | página pública | Sem API nem licença clara; precisa de autorização antes de usar. |
-| Trânsito ao vivo | sem fonte aberta | As APIs conhecidas são pagas ou exigem parceria; a rota usa os pontos de alagamento como indicador de onde o trânsito para. |
+| TomTom Routing (trânsito) | **opcional**, com `TOMTOM_KEY` | Não há fonte aberta. [Plano gratuito](https://docs.tomtom.com/pricing) de 20.000 consultas de rota por mês, conferido em 30/12/2026; cada rota comparada gasta uma. Os [termos](https://docs.tomtom.com/legal/terms-and-conditions) tratam o plano gratuito como avaliação, proíbem guardar respostas para vários usuários e deixam de fora a navegação passo a passo. O Brasil tem trânsito em tempo real; o típico por horário não está confirmado na documentação. Testado só com respostas simuladas até haver chave. |
 
 ## Nenhum scraper
 
@@ -88,7 +88,7 @@ Não foi preciso plano B com scraper: todas as fontes usadas expõem JSON.
 **Regras de produto (decisão nossa, não dado):** na rota, com 2 mm/h ou mais ou chance de chuva de 60%, cada registro de alagamento evitado vale até 5 min de desvio, no máximo 12 min; desvio de até +50% ou +12 min; passo a pé de 4,5 km/h (ajustado em 28/12/2026 comparando 6 trajetos em Santos com o Google Maps); aviso a 5 km da pessoa ou 2 km da rota; relato some em 3 h.
 **Aproximado, com aviso na tela:** trecho pintado de 150 m quando a fonte não diz o trecho; posição de parte das estações do CEMADEN.
 **Digitado à mão, com fonte:** 11 pontos de Santos e 12 da Baixada (lidos em notícias, com link), correções de lojas ditas pelo usuário.
-**Não existe no app:** trânsito, água medida na rua e ocorrência ao vivo da CET ou da CGE.
+**Não existe no app:** água medida na rua e ocorrência ao vivo da CET ou da CGE.
 
 ### SIBH (SP Águas)
 

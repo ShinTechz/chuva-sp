@@ -118,7 +118,7 @@ export default function SettingsDrawer({ open, onClose, theme, onTheme, prefs, o
             <li><strong>Zona de calor</strong>: sensação térmica por temperatura e umidade, nas faixas do serviço de meteorologia dos EUA (27°, 32° e 41°).</li>
             <li><strong>Já alagou</strong>: lugar com registro do Serviço Geológico do Brasil, do Instituto Geológico, da Prefeitura de São Paulo ou de notícia, sempre com o link. O app não calcula se uma rua vai alagar.</li>
           </ul>
-          <p className="fine">Nem toda cidade tem registro oficial aberto de alagamento, e não há trânsito nem posição de ônibus abertos. Horários de ônibus e metrô são os programados. Em emergência, ligue 199.</p>
+          <p className="fine">Nem toda cidade tem registro oficial aberto de alagamento, e não há posição de ônibus aberta. O tempo de carro diz quando conta o trânsito, que vem da TomTom. Horários de ônibus e metrô são os programados. Em emergência, ligue 199.</p>
         </section>
         </>}
       </div>

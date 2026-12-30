@@ -7,7 +7,7 @@ export function useRoute({ active, from, to, travel, period, hazardKey, compare 
   const [answer, setAnswer] = useState({});
   const [failure, setFailure] = useState({});
   const [choice, setChoice] = useState(0);
-  const url = active && from && to ? `/api/route?from=${from.coords.join(',')}&to=${to.coords.join(',')}&mode=${travel}&period=${period}` : '';
+  const url = active && from && to ? `/api/route?from=${from.coords.join(',')}&to=${to.coords.join(',')}&mode=${travel}&period=${period}${travel === 'auto' ? '&traffic=1' : ''}` : '';
   const key = url && `${url}#${turn}`;
 
   useEffect(() => {

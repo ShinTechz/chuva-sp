@@ -12,7 +12,7 @@ Cada afirmação da interface, de onde vem e o que mudou depois da revisão.
 | "Alagado agora" | relato | relatos de quem usa o app | **Corrigido.** Antes um pluviômetro a até 3 km com 20 mm/h marcava a rua como alagada. Pluviômetro não mede água na rua: agora isso só sobe o "pode alagar" e aparece como "medido: X mm a Y km". |
 | Lista de pontos que já alagaram | histórico | 3 notícias (Diário do Litoral 2019 e 2025, Band 2025) e o decreto 7.804/2017 | **Conferido**: as três notícias citam as ruas atribuídas a elas. **Removido** o ponto da Av. Rei Pelé (Ponta da Praia): o decreto fala de ressaca, não de alagamento por chuva. Ficam 10 pontos. |
 | "Sensível à maré" por ponto | suposição nossa | decreto cita Zona Noroeste e Orla como suscetíveis | Documentado como suposição. Precisa de validação local. |
-| Tempo de rota | cálculo | Valhalla sobre OpenStreetMap | **Rótulo novo**: "sem trânsito". Removido "Se alagar, o trânsito para", que não tinha fonte. |
+| Tempo de rota | cálculo | Valhalla sobre OpenStreetMap; com `TOMTOM_KEY`, previsão da TomTom | **Rótulo**: "sem contar o trânsito", ou o crédito à TomTom quando conta. Removido "Se alagar, o trânsito para", que não tinha fonte. |
 | Desvio "Mais segura" | cálculo + estimativa | Valhalla evitando os pontos marcados como "pode alagar" | Depende da estimativa acima. |
 | Gráfico dos pluviômetros | medido (última hora) e média (−6 a −2 h) | CEMADEN só dá acumulados | Mantido, o card explica as médias. |
 | Posição dos pluviômetros | aproximada | nome da estação geocodificado | Mantido, marcado como aproximado. 14 de 46 sem posição. |

@@ -28,7 +28,8 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
       ctrl.current = new AbortController();
       setState('loading');
       try {
-        setItems(await searchPlaces({ region, q: text, at, asked: asked?.q === q || pasted.current || /\b\d{5}-?\d{3}\b/.test(text), signal: ctrl.current.signal })); setActive(0); setState('ok');
+        const r = await searchPlaces({ region, q: text, at, asked: asked?.q === q || pasted.current || /\b\d{5}-?\d{3}\b/.test(text), signal: ctrl.current.signal });
+        setItems(r.results); setActive(0); setState(r.partial ? 'partial' : 'ok');
       } catch (e) { if (e.name !== 'AbortError') { setErr(e.message); setState('error'); } }
     }, 300);
     return () => clearTimeout(t);
@@ -88,6 +89,8 @@ export default function SearchPanel({ target, region, at, places, recents, onCho
           </li>
         ))}
       </ul>
+
+      {state === 'partial' && <button type="button" className="btn btn--soft btn--block" onClick={() => setAsked({ q })}>Buscar também ruas e endereços</button>}
 
       {!items.length && (
         <ul className="rows">

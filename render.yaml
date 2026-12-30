@@ -12,3 +12,5 @@ services:
         value: "24"
       - key: TRUST_PROXY
         value: "1"
+      - key: TOMTOM_KEY # trânsito; preenchida no painel do Render, nunca aqui
+        sync: false

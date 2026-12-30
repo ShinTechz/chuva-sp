@@ -3,6 +3,7 @@ import { decodePolyline6, pointLineDistance, lineInPolygons, inPolygons, simplif
 import { routeCost, dangerOf, isWet, reasonOf, RULE, explain, rainOf } from '../lib/zones.js';
 import { cityAt, cityName, hasFloodData } from '../regions/index.js';
 import { config } from '../config.js';
+import { withTraffic } from './traffic.js';
 import { transitTrips } from './transit.js';
 
 /** Metros por rua ou rodovia, da maior para a menor. */
@@ -79,7 +80,7 @@ export function gapsOf(coords) {
 export function describe(r, points) {
   const [w, s, e, n] = r.coords.reduce(([a, b, c, d], [x, y]) => [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)], [180, 90, -180, -90]);
   const close = points.filter((p) => p.poly || (p.coords[0] > w - 0.01 && p.coords[0] < e + 0.01 && p.coords[1] > s - 0.01 && p.coords[1] < n + 0.01));
-  return { coords: r.coords, durationS: r.durationS, distanceM: r.distanceM, hazards: r.hazards, known: crossedBy(r, close), gaps: gapsOf(r.coords), rain: rainOf(r.exposure), steps: r.steps, ...(r.legs && { legs: r.legs, leaveAt: r.leaveAt, arriveAt: r.arriveAt }) };
+  return { coords: r.coords, durationS: r.durationS, ...(r.freeS && { freeS: r.freeS }), distanceM: r.distanceM, hazards: r.hazards, known: crossedBy(r, close), gaps: gapsOf(r.coords), rain: rainOf(r.exposure), steps: r.steps, ...(r.legs && { legs: r.legs, leaveAt: r.leaveAt, arriveAt: r.arriveAt }) };
 }
 
 /** Parte do caminho `a` que não passa por `b` (0 a 1). */
@@ -149,8 +150,9 @@ const coarse = (ring, max) => {
  * Compara a rota mais rápida com as alternativas do Valhalla e, se ela cruza ponto ativo, com um desvio dele.
  * `weigh(rota)` mede a exposição ao tempo; vence a ordem de routeCost (lib/zones.js) entre as que não demoram demais.
  * Com chuva, também procura caminho sem os registros de alagamento da rota mais rápida.
+ * `when` ({ start, by }): conta o trânsito dessa hora. Se ele faltar já na primeira consulta, todos os tempos ficam sem trânsito.
  */
-export async function planRoute({ from, to, mode, hazards, weigh = () => null, compare = false, points = [] }) {
+export async function planRoute({ from, to, mode, hazards, weigh = () => null, compare = false, points = [], when = null }) {
   const costing = mode === 'pedestrian' ? 'pedestrian' : 'auto';
   const base = { locations: [{ lon: from[0], lat: from[1] }, { lon: to[0], lat: to[1] }], costing, units: 'kilometers', language: 'pt-BR' };
   const active = hazards.filter((h) => h.status === 'alagado' || h.status === 'risco');
@@ -158,19 +160,26 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
   // pontos na própria origem/destino não têm como ser evitados
   const atEnds = new Set(active.filter((h) => near(h, from) || near(h, to)).map((h) => h.id));
   const seen = (r) => measure(r, { active, points, weigh });
-  const [primary, ...others] = (await valhalla({ ...base, alternates: 2 })).map(seen);
+  const first = await valhalla({ ...base, alternates: 2 });
+  const timed = when && mode !== 'pedestrian' ? await withTraffic(first, when) : null;
+  const ask = !timed ? valhalla : async (body) => {
+    const got = await withTraffic((await valhalla(body)).slice(0, 1), when);
+    if (!got) throw new SourceError('TomTom', 'sem trânsito para comparar esta rota');
+    return got;
+  };
+  const [primary, ...others] = (timed?.sort((a, b) => a.durationS - b.durationS) || first).map(seen);
   const wet = isWet(primary.exposure);
   const crossed = primary.hazards.filter((id) => !atEnds.has(id));
   let tried = null;
   if (crossed.length) {
-    tried = await detour({ base, primary, crossed, active, atEnds });
+    tried = await detour({ ask, base, primary, crossed, active, atEnds });
     const r = tried.route;
     if (r && !(r.durationS === primary.durationS && r.distanceM === primary.distanceM)) others.push(seen(r));
   }
   if (wet && primary.places) {
     const ends = new Set(points.filter((h) => near(h, from) || near(h, to)).map((h) => h.id));
     const known = hazardsOnRoute(primary.coords, points).filter((id) => !ends.has(id));
-    const { route: r } = known.length ? await detour({ base, primary, crossed: known, active: points, atEnds: ends }) : {};
+    const { route: r } = known.length ? await detour({ ask, base, primary, crossed: known, active: points, atEnds: ends }) : {};
     if (r && !(r.durationS === primary.durationS && r.distanceM === primary.distanceM)) others.push(seen(r));
   }
   const rank = () => { for (const r of [primary, ...others]) r.cost = routeCost(r, byId, wet); };
@@ -179,7 +188,7 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
   const mid = (f) => { const [lon, lat] = primary.coords[Math.floor(primary.coords.length * f)]; return { exclude_locations: [{ lon, lat }] }; };
   if (compare) for (const extra of [{ costing_options: { [costing]: { shortest: true } } }, mid(0.5), mid(0.3)]) {
     if (pickRoutes(primary, [primary, ...others]).length >= 3) break;
-    const r = (await valhalla({ ...base, ...extra }).catch(() => []))[0];
+    const r = (await ask({ ...base, ...extra }).catch(() => []))[0];
     if (r && r.durationS <= Math.max(primary.durationS * 1.6, primary.durationS + 600)) { others.push(seen(r)); rank(); }
   }
   for (const r of others) r.extraS = r.durationS - primary.durationS;
@@ -193,7 +202,7 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
     const why = outcome === 'desvio' ? explain(alt, primary, byId, mode) : explain(primary, alt, byId, mode);
     const best = outcome === 'desvio' ? alt : primary;
     const routes = pickRoutes(best, [primary, ...others]);
-    return { primary, alternative: alt, routes, reason: reasonOf(routes.map((x) => x.r), byId, wet), outcome, wet, note, compared: 1 + others.length, why, ...(tried?.error ? { error: tried.error } : {}) };
+    return { primary, alternative: alt, routes, reason: reasonOf(routes.map((x) => x.r), byId, wet), outcome, wet, traffic: !!timed, note, compared: 1 + others.length, why, ...(tried?.error ? { error: tried.error } : {}) };
   };
   if (alternative) return done('desvio', alternative);
   if (!crossed.length) {
@@ -221,7 +230,7 @@ export async function planTransit({ from, to, start, by, hazards, weigh, points 
 }
 
 /** Pede ao Valhalla um caminho que evite os pontos cruzados e os ativos próximos do trajeto (para não cair em outro). */
-async function detour({ base, primary, crossed, active, atEnds }) {
+async function detour({ ask, base, primary, crossed, active, atEnds }) {
   const cand = active
     // nunca exclui a área onde a pessoa está saindo ou chegando
     .filter((h) => !atEnds.has(h.id))
@@ -250,11 +259,11 @@ async function detour({ base, primary, crossed, active, atEnds }) {
   const isNoPath = (e) => e.status === 400 && /"error_code":44[23]|No path/i.test(e.body || '');
   try {
     try {
-      return { route: (await valhalla({ ...base, exclude_polygons: all }))[0] };
+      return { route: (await ask({ ...base, exclude_polygons: all }))[0] };
     } catch (e) {
       // sem caminho evitando tudo: tenta evitar só os pontos que a rota principal cruza
       if (!isNoPath(e) || only.length === all.length) throw e;
-      return { route: (await valhalla({ ...base, exclude_polygons: only }))[0] };
+      return { route: (await ask({ ...base, exclude_polygons: only }))[0] };
     }
   } catch (e) {
     return { route: null, note: isNoPath(e) ? 'Não há caminho que evite os pontos em alerta.' : 'O serviço de rotas não conseguiu calcular o desvio agora.', error: `${e.message} ${e.body || ''}`.trim() };

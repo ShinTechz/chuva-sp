@@ -2,7 +2,18 @@
 
 Previsão de chuva por horário, pontos de alagamento e rotas que desviam deles. Cobre os 645 municípios do estado de São Paulo. Começou por Santos, que continua com curadoria própria (a pasta manteve o nome).
 
-> Foco em chuva, não em trânsito. A pessoa diz para onde vai e em que período do dia, e o app responde três perguntas: vai chover? onde costuma alagar no caminho? existe um desvio que não custe uma volta enorme?
+**[Abrir o app](https://chuva-santos.onrender.com)** (servidor gratuito: a primeira abertura pode levar até 1 minuto)
+
+![Quatro telas do app: mapa de Santos, comparação de rotas, horários da viagem e viagem agendada](docs/media/telas.webp)
+
+<details>
+<summary>Ver em movimento: da busca ao despertador (20 s)</summary>
+
+![Demonstração: buscar um lugar, confirmar no mapa, comparar rotas e agendar a viagem](docs/media/demo.webp)
+
+</details>
+
+> O foco é a chuva. A pessoa diz para onde vai e em que período do dia, e o app responde três perguntas: vai chover? onde costuma alagar no caminho? existe um desvio que não custe uma volta enorme?
 
 ## O que faz
 
@@ -48,7 +59,7 @@ Outros comandos:
 | Comando | O que faz |
 |---|---|
 | `npm run check` | Lint, testes e build, nesta ordem. Rode antes de cada commit |
-| `npm test` | 88 testes (API, viagem, resumo da cidade, resposta das 24 h, valores do mapa, municípios, avisos, localização, risco, zonas, calor, período Agora, grade de chuva, medições e idade da leitura, cotas dos rios, banco de dados, aviso de chuva, ruas dos pontos, CEMADEN, cache, relatos e votos, rotas) |
+| `npm test` | 122 testes (API, viagem, resumo da cidade, resposta das 24 h, valores do mapa, municípios, avisos, localização, risco, zonas, calor, período Agora, grade de chuva, medições e idade da leitura, cotas dos rios, banco de dados, aviso de chuva, ruas dos pontos, CEMADEN, cache, relatos e votos, rotas) |
 | `npm run build` e depois `npm start` | Versão de produção num processo só, em http://localhost:8787 |
 | `npm run bake:state` | Regera os municípios (IBGE) e os pontos oficiais de alagamento (SGB e GeoSampa). Leva alguns minutos |
 | `npm run bake` | Regera a posição aproximada dos pluviômetros do estado (Nominatim, 1 req/s). Rodar depois do anterior |
@@ -57,7 +68,7 @@ Outros comandos:
 | `npm run bake:places` | Regera a base de empresas da busca com a versão mais nova da Overture Maps. Leva uns 5 minutos |
 | `npm run bake:news` | Coleta agora as ruas citadas como alagadas em jornais. O servidor já faz isso ao subir e uma vez por dia |
 
-Não precisa de chave de API nem `.env`. Todas as fontes são abertas.
+Não precisa de chave de API nem `.env`. A única opcional é a do trânsito: com a variável de ambiente `TOMTOM_KEY` no servidor, os tempos de carro passam a contar o trânsito; sem ela, valem para rua livre e o app escreve isso. A chave nunca vai para o aparelho nem para o repositório.
 
 ## App Android
 
@@ -140,6 +151,7 @@ Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 | Relatos | Usuários do app | colaborativo | tempo real |
 | Mapa base | OpenFreeMap (OpenStreetMap) | — | — |
 | Rotas | Valhalla público (FOSSGIS) | — | cache 5 min |
+| Trânsito nas rotas de carro (opcional) | TomTom Routing, com `TOMTOM_KEY` | previsão | a cada consulta, sem guardar |
 | Busca de lugar e endereço, nome de ponto no mapa | Photon (Komoot), busca e reverso; Nominatim só quando a pessoa aperta Buscar, se o Photon cair | — | cache 24 h |
 | Empresas na busca | Overture Maps (Meta, Microsoft, Foursquare e outros), só as com nota de confiança de 0,9 ou mais | CDLA-Permissive-2.0, Apache-2.0 e CC0, por fonte | `npm run bake:places` |
 | Previsão reserva (rotas, despertador e tempo agora) | MET Norway, só quando o Open-Meteo não responde nem ao servidor nem ao aparelho. Não traz chance de chuva, só milímetros | CC BY 4.0 | cache 30 min |
@@ -193,7 +205,7 @@ chuva-sp/
 - **Serviços públicos gratuitos** (Open-Meteo, Valhalla, Photon, OpenFreeMap) têm limite de uso; a previsão fica em `server/data/cache.json` para reiniciar sem gastar o limite. Para produção seria preciso hospedar os próprios ou contratar.
 - **Limite por dispositivo** usa um ID no `localStorage` + a rede (IP). O voto vale um por rede, então vizinhos no mesmo Wi-Fi contam como um. Barra spam casual, não um ataque, e atrás do proxy do Render o IP vem do cabeçalho dele (`TRUST_PROXY=1`).
 - **Chuva pintada no mapa é só previsão**, interpolada. A medida aparece nos pluviômetros (camada própria) e no painel.
-- **Sem trânsito, ao vivo nem típico**: não há fonte aberta de trânsito. O tempo da rota, a hora de sair e a de acordar valem para rua livre, e o app escreve isso ao lado do número. A rota diz "se alagar, o trânsito para" com base nos pontos que cruza.
+- **Trânsito só com chave da TomTom**: não há fonte aberta. Sem a chave, com a cota do mês esgotada ou com a TomTom fora do ar, o tempo vale para rua livre e o app escreve isso ao lado do número. Com ela, os pontos do trajeto são enviados à TomTom pelo servidor, sem identificar a pessoa. A navegação passo a passo não usa trânsito, porque os termos do plano não permitem. O plano gratuito é para avaliação: uso aberto ao público pede contrato.
 - **Aviso no celular antes de sair** (Casa e Trabalho) ainda não existe.
 
 ## Documentação

@@ -60,7 +60,7 @@ function Times({ plan: p, late, gone }) {
         <div><dt>Acordar {dayOf(p.ringAt)}</dt><dd>{clock(p.ringAt)}</dd></div>
         {p.by > 0 && <><div><dt>Sair até</dt><dd>{clock(leave)}</dd></div><div><dt>Chegar</dt><dd>{clock(p.by)}</dd></div></>}
       </dl>
-      <p><strong>{p.title}.</strong> {p.minutes > 0 ? `Já conta ${p.minutes} min a mais por causa da chuva.` : `Rota de ${minutes(p.base * 60)}, sem contar o trânsito.`}</p>
+      <p><strong>{p.title}.</strong> {p.minutes > 0 ? `Já conta ${p.minutes} min a mais por causa da chuva.` : `Rota de ${minutes(p.base * 60)}, ${p.traffic ? 'com o trânsito previsto para o horário' : 'sem contar o trânsito'}.`}</p>
     </div>
   );
 }
@@ -134,7 +134,7 @@ export default function PlanDialog({ alarm, trip, onClose }) {
             )}
             {est.plan ? <Times plan={est.plan} late={late} gone={est.gone} /> : est.error ? <div className="note note--error" role="alert"><p>{est.error}</p><button type="button" className="btn btn--soft" onClick={est.retry}>Tentar de novo</button></div>
               : <p className="times times--wait" role="status">Calculando com a previsão…</p>}
-            <p className="fine">Se a chuva mudar durante a noite, o despertador muda junto. Trânsito e acidente não dá para prever.</p>
+            <p className="fine">Se a chuva {est.plan?.traffic && 'ou o trânsito '}mudar até a hora, o despertador muda junto. Acidente não dá para prever.</p>
             {other && <p className="fine">Já existe um despertador para {s.place}. Ligar este troca um pelo outro.</p>}
             {error && <p className="note note--error" role="alert">{error}</p>}
             {native ? <button type="button" className="btn btn--primary btn--block" disabled={busy || !est.plan || late} onClick={() => run(() => alarm.set(next, est.plan))}><Icon name="clock" size={20} />{busy ? 'Agendando…' : est.plan && !late ? `Agendar para ${clock(est.plan.ringAt)}` : 'Agendar'}</button>

@@ -19,6 +19,7 @@ const byDevice = createRateLimiter({ max: config.reports.maxPerDevice, windowMs:
 const byIp = createRateLimiter({ max: config.reports.maxPerIp, windowMs: config.reports.windowMs });
 const directByIp = createRateLimiter({ max: 200, windowMs: config.reports.windowMs }); // folgado: operadora de celular põe muita gente no mesmo IP
 const searchesByIp = createRateLimiter({ max: 600, windowMs: config.reports.windowMs });
+const trafficByIp = createRateLimiter({ max: 60, windowMs: config.reports.windowMs }); // a cota gratuita da TomTom é de todos
 const votesByIp = createRateLimiter({ max: config.reports.maxVotesPerIp, windowMs: config.reports.windowMs });
 // o aparelho inventa o próprio id, então o voto conta por rede. Só o resumo com chave vai para o banco, nunca o IP.
 const voterOf = (ip) => createHmac('sha256', db.secret()).update(ip).digest('hex').slice(0, 16);
@@ -59,21 +60,29 @@ async function sendZones(res, period, found) {
   return z.direct ? fail(res, 502, 'A previsão do estado não respondeu.', z) : json(res, 200, z);
 }
 
-async function sendRoute(res, q, found) {
+/** O aparelho pediu trânsito e a rede dele não passou do limite. Se passou, a rota sai sem trânsito, em vez de dar erro. */
+const wantsTraffic = (req, q) => {
+  const ip = clientIp(req), ok = q.has('traffic') && trafficByIp.check(ip).ok;
+  if (ok) trafficByIp.hit(ip);
+  return ok;
+};
+
+async function sendRoute(req, res, q, found) {
   const period = periodOf(q);
   if (!period) return badPeriod(res);
   const ends = endsOf(q, res);
-  return ends && answer(res, await planTrip({ ...ends, period, ask: q.has('direct'), found }));
+  return ends && answer(res, await planTrip({ ...ends, period, ask: q.has('direct'), found, traffic: wantsTraffic(req, q) }));
 }
 
-async function sendAlarm(res, q, found) {
+async function sendAlarm(req, res, q, found) {
   const inMin = Number(q.get('in') || 0);
   if (!Number.isInteger(inMin) || inMin < 0 || inMin > 1440) return fail(res, 400, 'O despertador precisa ser nas próximas 24 horas.');
   const by = Number(q.get('by') || 0);
   if (by && !(by > Date.now() && by < Date.now() + 48 * 3600_000)) return fail(res, 400, 'O horário de chegada precisa ser nas próximas 48 horas.');
+  const planned = Number(q.get('base')) || 0;
   const ends = endsOf(q, res);
   const test = q.has('test');
-  return ends && answer(res, await planTrip({ ...ends, period: 'agora', inMin, by, fake: test, wait: 2, ask: q.has('direct'), found }), (trip) => wakeUp(trip, { test, mode: ends.mode }));
+  return ends && answer(res, await planTrip({ ...ends, period: 'agora', inMin, by, fake: test, wait: 2, ask: q.has('direct'), found, traffic: !test && wantsTraffic(req, q) }), (trip) => wakeUp(trip, { test, mode: ends.mode, planned }));
 }
 
 /** Origem, destino e modo de uma rota; responde o erro e devolve null se algo não serve. */
@@ -172,13 +181,13 @@ const ROUTES = {
     return r.data ? json(res, 200, { places: r.data }) : fail(res, 502, 'Os comércios não responderam agora.', { detail: r.error });
   },
 
-  'GET /api/route': ({ res, q }) => sendRoute(res, q),
-  'POST /api/route': async ({ req, res, q }) => { const found = await foundBy(req, res); return found && sendRoute(res, q, found); },
+  'GET /api/route': ({ req, res, q }) => sendRoute(req, res, q),
+  'POST /api/route': async ({ req, res, q }) => { const found = await foundBy(req, res); return found && sendRoute(req, res, q, found); },
 
   // ao agendar e de madrugada. `in` = daqui a quantos minutos o despertador toca; vale a chuva dali até 2 horas depois.
   // `by` = quando a pessoa quer chegar (ms): de ônibus, escolhe os horários que chegam até lá
-  'GET /api/alarm': ({ res, q }) => sendAlarm(res, q),
-  'POST /api/alarm': async ({ req, res, q }) => { const found = await foundBy(req, res); return found && sendAlarm(res, q, found); },
+  'GET /api/alarm': ({ req, res, q }) => sendAlarm(req, res, q),
+  'POST /api/alarm': async ({ req, res, q }) => { const found = await foundBy(req, res); return found && sendAlarm(req, res, q, found); },
 
   'POST /api/reports': async ({ req, res }) => {
     const device = deviceOf(req);
