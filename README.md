@@ -1,5 +1,7 @@
 # Chuva SP
 
+[![testes](https://github.com/ShinTechz/chuva-sp/actions/workflows/testes.yml/badge.svg)](https://github.com/ShinTechz/chuva-sp/actions/workflows/testes.yml)
+
 Previsão de chuva por horário, pontos de alagamento e rotas que desviam deles. Cobre os 645 municípios do estado de São Paulo. Começou por Santos, que continua com curadoria própria (a pasta manteve o nome).
 
 **[Abrir o app](https://chuva-santos.onrender.com)** (servidor gratuito: a primeira abertura pode levar até 1 minuto)
@@ -14,6 +16,20 @@ Previsão de chuva por horário, pontos de alagamento e rotas que desviam deles.
 </details>
 
 > O foco é a chuva. A pessoa diz para onde vai e em que período do dia, e o app responde três perguntas: vai chover? onde costuma alagar no caminho? existe um desvio que não custe uma volta enorme?
+
+## Testado contra o passado
+
+Antes de confiar na regra, rodei o código do app sobre os 248 alagamentos que a prefeitura de São Paulo publicou de setembro a novembro de 2026 e comparei dois modelos de previsão.
+
+| Pergunta | Modelo anterior | Modelo em uso (ICON) |
+|---|---|---|
+| Dias com alagamento em que o alerta de chuva ligou | 31 de 32 | 30 de 32 |
+| Dias sem alagamento em que ele ligou à toa | 53 de 59 (90%) | 24 de 59 (41%) |
+| Viagens que pegariam alagamento e a rota recomendada evitou | 20 de 218 (9%) | 17 de 218 (8%) |
+
+A troca de modelo derrubou os alarmes falsos de 90% para 41% dos dias. O ponto fraco também ficou claro: a rota ainda desvia pouco, porque só 21% dos lugares que alagaram ficavam perto de um registro antigo. Método, limites e números completos em [Teste com o passado](docs/TESTE-COM-O-PASSADO.md).
+
+**Feito com** React, MapLibre, Node.js sem framework, SQLite e Capacitor (Android), sobre mais de dez fontes públicas de dados.
 
 ## O que faz
 
