@@ -72,7 +72,7 @@ export function RouteCards({ route, choice, onChoice, hazards, onCompare }) {
       </div>
       {route.reason && <p className="rmsg rmsg--why"><Icon name="info" size={20} /><span>{route.reason}</span></p>}
       {route.hidden > 0 && <button type="button" className="btn btn--soft btn--block" onClick={onCompare}>Comparar com {route.hidden === 1 ? 'outra rota' : `outras ${route.hidden} rotas`}</button>}
-      {routes[0].legs ? <p className="fine">O tempo conta a espera. Horários programados da ARTESP e da SPTrans, reunidos pelo <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">Transitous</a>: não mostram atraso nem o ônibus ao vivo. Nem todo lugar que alaga está registrado.</p> : <p className="fine">Tempo calculado pelo Valhalla com o OpenStreetMap, sem trânsito ao vivo. Chuva no caminho é previsão. Nem todo lugar que alaga está registrado.</p>}
+      {routes[0].legs ? <p className="fine">O tempo conta a espera. Horários programados da ARTESP e da SPTrans, reunidos pelo <a href="https://transitous.org/sources/" target="_blank" rel="noreferrer">Transitous</a>: não mostram atraso nem o ônibus ao vivo. Nem todo lugar que alaga está registrado.</p> : <p className="fine">Tempo calculado pelo Valhalla com o OpenStreetMap, sem trânsito ao vivo. Chuva no caminho é previsão{route.backup ? ' reserva do MET Norway, porque a principal não respondeu' : ''}. Nem todo lugar que alaga está registrado.</p>}
     </div>
   );
 }

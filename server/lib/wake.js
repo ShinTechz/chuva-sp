@@ -22,5 +22,6 @@ export function wakeUp(trip, { test = false, mode = 'auto' } = {}) {
   const title = trip.wet ? 'Chuva no caminho' : danger ? 'Alerta no caminho' : trip.wet === null ? 'Previsão fora do ar' : 'Sem chance alta de chuva';
   const go = best.legs ? `Vá de ${best.via}: saia às ${best.leaveAt} e chegue às ${best.arriveAt}, pelo horário programado.` : `${best.via ? `Vá por ${best.via}` : 'Caminho recomendado'}: ${Math.round(best.durationS / 60)} min, sem contar o trânsito.`;
   const wetRoad = slow ? ` Contei ${slow} min a mais para dirigir na chuva.` : '';
-  return { minutes, base, test, title: test ? `Teste: ${title.toLowerCase()}` : title, text: `${trip.reason} ${go}${wetRoad}` };
+  const from = trip.backup ? ' Previsão reserva do MET Norway.' : '';
+  return { minutes, base, test, title: test ? `Teste: ${title.toLowerCase()}` : title, text: `${trip.reason} ${go}${wetRoad}${from}` };
 }

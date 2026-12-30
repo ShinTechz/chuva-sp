@@ -40,20 +40,23 @@ function Curve({ hours, tab }) {
 /** Tempo agora, próximas horas e próximos dias. */
 export default function WeatherCard({ weather, nowLocal }) {
   const [tab, setTab] = useState('temp');
-  const { now, hours, days } = weather;
+  const { now, hours, days, backup } = weather;
+  const tabs = Object.entries(TABS).filter(([k]) => k !== 'prob' || !backup); // a reserva não traz chance de chuva
+  const shown = backup && tab === 'prob' ? 'temp' : tab;
   return (
     <>
       <div className="wx__head">
         <WeatherIcon code={now.code} day={now.day} size={60} />
         <strong className="wx__temp">{Math.round(now.temp)}<small>°C</small></strong>
-        <p className="wx__facts"><span>Chuva: {hours[0].prob ?? '–'}%</span><span>Umidade: {Math.round(now.humidity)}%</span><span>Vento: {Math.round(now.wind)} km/h</span></p>
+        <p className="wx__facts"><span>Chuva: {backup ? `${(hours[0].mm ?? 0).toLocaleString('pt-BR')} mm` : `${hours[0].prob ?? '–'}%`}</span><span>Umidade: {Math.round(now.humidity)}%</span><span>Vento: {Math.round(now.wind)} km/h</span></p>
         <p className="wx__when"><span>{week(nowLocal.slice(0, 10), 'long')}, {nowLocal.slice(11, 16)}</span><strong>{condition(now.code, now.day)[1]}</strong></p>
       </div>
       <div className="wx__tabs" role="group" aria-label="O que mostrar nas próximas horas">
-        {Object.entries(TABS).map(([k, t]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{t.label}{k === 'wind' && tab === k ? ' (km/h)' : ''}</button>)}
+        {tabs.map(([k, t]) => <button key={k} type="button" aria-pressed={shown === k} onClick={() => setTab(k)}>{t.label}{k === 'wind' && shown === k ? ' (km/h)' : ''}</button>)}
       </div>
-      <Curve hours={hours} tab={tab} />
-      <ol className="wx__days" aria-label="Próximos dias">
+      <Curve hours={hours} tab={shown} />
+      {backup && <p className="fine">Previsão reserva do <a href="https://api.met.no/doc/License" target="_blank" rel="noreferrer">MET Norway</a> (CC BY 4.0), porque a principal não respondeu.</p>}
+      {days.length > 0 && <ol className="wx__days" aria-label="Próximos dias">
         {days.slice(0, 7).map((d, i) => (
           <li key={d.date} className={i === 0 ? 'is-today' : ''}>
             <span>{i === 0 ? 'Hoje' : week(d.date, 'short')}</span>
@@ -61,7 +64,7 @@ export default function WeatherCard({ weather, nowLocal }) {
             <strong>{Math.round(d.max)}°</strong><span className="sr-only">mínima </span><span>{Math.round(d.min)}°</span>
           </li>
         ))}
-      </ol>
+      </ol>}
     </>
   );
 }

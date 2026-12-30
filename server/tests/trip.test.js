@@ -62,3 +62,15 @@ test('fonte recusou o servidor: ele pede a malha ao aparelho, usa e não guarda 
   assert.equal((await planTrip(trip)).wet, null);
   assert.equal((await planTrip({ ...trip, found: { grid: grid.slice(1) } })).wet, null); // malha que não confere é descartada
 });
+
+test('previsão principal fora do ar para o servidor e o aparelho: o despertador usa a reserva e avisa', async () => {
+  const { wakeUp } = await import('../lib/wake.js');
+  const a = [-46.4012, -23.9512], b = [-46.4012, -23.9712];
+  only(() => ({ body: { trip: { ...direct.body.trip, legs: [{ shape: encode([a, b]), maneuvers: [] }] } } }));
+  const rest = globalThis.fetch, start = Math.floor(Date.now() / 3600_000) * 3600_000;
+  const timeseries = Array.from({ length: 48 }, (_, i) => ({ time: new Date(start + i * 3600_000).toISOString(), data: { instant: { details: { air_temperature: 25, relative_humidity: 90, wind_speed: 2 } }, next_1_hours: { summary: { symbol_code: 'heavyrain' }, details: { precipitation_amount: 12 } } } }));
+  globalThis.fetch = (url, opt) => (String(url).includes('api.met.no') ? Promise.resolve(new Response(JSON.stringify({ properties: { timeseries } }))) : rest(url, opt));
+  const wet = wakeUp(await planTrip({ from: a, to: b, mode: 'auto', period: 'agora', inMin: 40, wait: 2 }));
+  assert.equal(wet.minutes, Math.round(10 * (1 / 0.84 - 1)));
+  assert.match(wet.text, /reserva do MET Norway/);
+});

@@ -142,6 +142,7 @@ Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 | Rotas | Valhalla público (FOSSGIS) | — | cache 5 min |
 | Busca de lugar e endereço, nome de ponto no mapa | Photon (Komoot), busca e reverso; Nominatim só quando a pessoa aperta Buscar, se o Photon cair | — | cache 24 h |
 | Empresas na busca | Overture Maps (Meta, Microsoft, Foursquare e outros), só as com nota de confiança de 0,9 ou mais | CDLA-Permissive-2.0, Apache-2.0 e CC0, por fonte | `npm run bake:places` |
+| Previsão reserva (rotas, despertador e tempo agora) | MET Norway, só quando o Open-Meteo não responde nem ao servidor nem ao aparelho. Não traz chance de chuva, só milímetros | CC BY 4.0 | cache 30 min |
 | Áreas de inundação (41 cidades) | Instituto Geológico de SP, DataGEO | Ver termos do DataGEO | `npm run bake:ig` |
 | Ruas que alagaram desde 2024 | Dez jornais e prefeituras da região (busca aberta), com link e data em cada ponto | Citação de fatos, com link | Automática, uma vez por dia (`server/news.js`); os da Baixada conferidos à mão ficam em `regions/sp/noticias.json` |
 | Comércios e serviços | OpenStreetMap pelo Overpass, com a data da edição | — | cache 24 h |
@@ -192,7 +193,7 @@ chuva-sp/
 - **Serviços públicos gratuitos** (Open-Meteo, Valhalla, Photon, OpenFreeMap) têm limite de uso; a previsão fica em `server/data/cache.json` para reiniciar sem gastar o limite. Para produção seria preciso hospedar os próprios ou contratar.
 - **Limite por dispositivo** usa um ID no `localStorage` + a rede (IP). O voto vale um por rede, então vizinhos no mesmo Wi-Fi contam como um. Barra spam casual, não um ataque, e atrás do proxy do Render o IP vem do cabeçalho dele (`TRUST_PROXY=1`).
 - **Chuva pintada no mapa é só previsão**, interpolada. A medida aparece nos pluviômetros (camada própria) e no painel.
-- **Sem trânsito ao vivo**: não há fonte aberta de trânsito. A rota diz "se alagar, o trânsito para" com base nos pontos que cruza.
+- **Sem trânsito, ao vivo nem típico**: não há fonte aberta de trânsito. O tempo da rota, a hora de sair e a de acordar valem para rua livre, e o app escreve isso ao lado do número. A rota diz "se alagar, o trânsito para" com base nos pontos que cruza.
 - **Aviso no celular antes de sair** (Casa e Trabalho) ainda não existe.
 
 ## Documentação

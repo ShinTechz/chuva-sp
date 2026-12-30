@@ -7,6 +7,7 @@ import { cityAt, getRegion, pointsIn, state } from './regions/index.js';
 import { gaugesFor } from './sources/cemaden.js';
 import { gridUrl, parseGrid } from './sources/rainGrid.js';
 import { describe, labelRoutes, nameHighways, planRoute, planTransit, tradeOff } from './sources/routing.js';
+import { backupGrid } from './sources/metNorway.js';
 import { cache, reports as reportStore } from './store.js';
 
 /** Chuva forte no caminho todo, só para o teste do despertador. */
@@ -26,8 +27,9 @@ export async function planTrip({ from, to, mode, period, inMin = 0, by = 0, fake
   const points = tripPoints(from, to);
   const cachedGrid = await loadStateGrid();
   if (ask && !fake && missing(cachedGrid)) return { direct: { grid: gridUrl(state, points, 2) } };
-  const stateGrid = orDirect(cachedGrid, found?.grid, (raw) => parseGrid(points, raw));
-  const own = stateGrid !== cachedGrid; // a malha veio do aparelho: a da cidade que envelheceu sai da conta
+  const direct = orDirect(cachedGrid, found?.grid, (raw) => parseGrid(points, raw));
+  const stateGrid = (!fake && missing(direct) && await backupGrid(points)) || direct;
+  const own = stateGrid !== cachedGrid; // a malha veio do aparelho ou da reserva: a da cidade que envelheceu sai da conta
   const [conds, raw, ...grids] = await Promise.all([
     Promise.all(cityIds.map((id) => conditions(getRegion(id), period, undefined, undefined, stateGrid))),
     loadStateGauges(),
@@ -61,5 +63,5 @@ export async function planTrip({ from, to, mode, period, inMin = 0, by = 0, fake
   if (!r.data) return { failed: r.error };
   if (r.data.none) return r.data;
   const { quiet, ...data } = r.data;
-  return { ...data, hazards: [...hazards, ...quiet], period, computedAt: new Date(r.fetchedAt).toISOString() };
+  return { ...data, backup: !!stateGrid.backup, hazards: [...hazards, ...quiet], period, computedAt: new Date(r.fetchedAt).toISOString() };
 }

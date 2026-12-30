@@ -9,6 +9,7 @@ import { release as companiesFrom } from './sources/companies.js';
 import { alertsFor, getAlerts } from './sources/inmet.js';
 import { forecastUrl, getForecast, getTide, parseForecast } from './sources/openMeteo.js';
 import { cityHours, getRainGrid, gridUrl, parseGrid, summarizeGrid } from './sources/rainGrid.js';
+import { backupGrid } from './sources/metNorway.js';
 import { exactPositions, getLevels, getRain, rainStations, riverStations } from './sources/sibh.js';
 import { cache, reports as reportStore } from './store.js';
 
@@ -69,13 +70,13 @@ function weatherNow(region, forecast) {
   return { time: c.time, temperature: c.temperature, windKmh: c.windKmh, windDir: c.windDir, gustKmh: c.gustKmh, precipitation: c.precipitation };
 }
 
-/** Previsão da cidade; se ela falhar, a malha do estado cobre (mais grossa), para o risco não virar "nenhum" em silêncio. */
+/** Previsão da cidade; se ela falhar ou envelhecer, a malha do estado cobre (mais grossa), para o risco não virar "nenhum" em silêncio. */
 async function forecastOr(region, forecast, stateGrid) {
-  if (forecast.data) return forecast;
+  if (!missing(forecast)) return forecast;
   const g = stateGrid || await loadStateGrid();
-  if (!g.data) return forecast;
+  if (!g.data || (forecast.data && g.stale)) return forecast;
   const zones = Object.fromEntries(region.zones.map((z) => [z.id, { current: null, hours: nearestGridPoint(g.data, z.coords).hours }]));
-  return { ...forecast, fetchedAt: g.fetchedAt, data: { modelNote: 'malha do estado', zones } };
+  return { ...forecast, fetchedAt: g.fetchedAt, data: { modelNote: g.backup ? 'MET Norway' : 'malha do estado', zones } };
 }
 
 /**
@@ -103,7 +104,10 @@ export function tripPoints(from, to) {
 export async function conditions(region, periodId, at = region.center, found = {}, stateGrid = null) {
   const { forecast: cached, tide, gauges, grid, alerts } = await loadSources(region);
   const own = orDirect(cached, found.forecast, (raw) => parseForecast(region, raw));
-  const forecast = await forecastOr(region, own, stateGrid);
+  const near = at.map((n) => +n.toFixed(2)); // ~1 km: a posição exata não sai para as fontes
+  const wide = stateGrid || await loadStateGrid();
+  const fallback = (!stateGrid && missing(wide) && (missing(own) || (missing(grid) && !found.spot)) && await backupGrid([near])) || wide;
+  const forecast = await forecastOr(region, own, fallback);
   const nowLocal = nowLocalIn(region.timezone);
   const reports = reportStore.list(region.id);
   const hazards = buildHazards({ region, forecast: forecast.data, gauges: gauges.data, reports, periodId, nowLocal });
@@ -113,10 +117,9 @@ export async function conditions(region, periodId, at = region.center, found = {
   const anyWindow = Object.values(windows)[0];
   const rainGrid = grid.data && anyWindow ? summarizeGrid(grid.data, anyWindow.hours.map((h) => h.time)) : null;
   // o ponto da malha mais perto da pessoa (ou do centro): o pior da região inteira trazia chuva da serra para a cidade
-  const near = at.map((n) => +n.toFixed(2)); // ~1 km: a posição exata não sai para o Open-Meteo
-  const spotGrid = orDirect(grid.data ? grid : stateGrid || await loadStateGrid(), found.spot, (raw) => parseGrid([near], raw));
+  const spotGrid = orDirect(grid.data && !(grid.stale && !fallback.stale) ? grid : fallback, found.spot, (raw) => parseGrid([near], raw));
   const spot = nearestGridPoint(spotGrid.data, at);
-  const direct = { ...(missing(own) && { forecast: forecastUrl(region) }), ...(missing(spotGrid) && { spot: gridUrl(region, [near]) }) };
+  const direct = { ...(missing(own) && { forecast: forecastUrl(region) }), ...((missing(spotGrid) || spotGrid.backup) && { spot: gridUrl(region, [near]) }) };
   return {
     direct,
     region: region.id,
@@ -136,6 +139,7 @@ export async function conditions(region, periodId, at = region.center, found = {
     sources: [
       meta('Open-Meteo (previsão por hora)', 'https://open-meteo.com/', forecast, { kind: 'previsao' }),
       ...(region.tide ? [meta('Open-Meteo Marine (nível do mar)', 'https://open-meteo.com/en/docs/marine-weather-api', tide, { kind: 'previsao' })] : []),
+      ...(fallback.backup ? [{ name: 'MET Norway (previsão reserva)', url: 'https://api.met.no/doc/License', fetchedAt: new Date(fallback.fetchedAt).toISOString(), stale: false, error: null, kind: 'previsao', note: 'Instituto de meteorologia da Noruega, licença CC BY 4.0. Entra quando o Open-Meteo não responde.' }] : []),
       meta('Open-Meteo (grade de chuva no mapa)', 'https://open-meteo.com/', grid, { kind: 'previsao' }),
       meta('CEMADEN (pluviômetros)', 'https://mapainterativo.cemaden.gov.br/', gauges.cemaden, { kind: 'medido' }),
       meta('SP Águas (pluviômetros e nível dos rios)', 'https://cth.daee.sp.gov.br/sibh/', gauges.sibh, { kind: 'medido', note: 'Reúne SP Águas, SABESP, SAISP e ANA.' }),

@@ -1,5 +1,5 @@
 {
-  "code": 6,
-  "name": "1.6",
-  "notes": "Agende pela hora de chegar: o app diz quando acordar e sair, ajusta se a chuva mudar, avisa e guarda o histórico. A busca acha mais empresas e mostra o lugar no mapa antes de confirmar."
+  "code": 7,
+  "name": "1.7",
+  "notes": "Se a previsão principal cair, as rotas, o despertador e o tempo agora usam uma segunda fonte, e o app avisa quando isso acontece."
 }

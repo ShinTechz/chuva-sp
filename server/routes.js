@@ -9,6 +9,7 @@ import { createRateLimiter, validateReport } from './reports.js';
 import { appRelease, fail, json, networkOf, parseCoords, readBody } from './respond.js';
 import { geocode, nameOf, photonUrls, reverse, reverseUrl } from './sources/geocode.js';
 import { POI_Z, getPois } from './sources/poi.js';
+import { backupWeather } from './sources/metNorway.js';
 import { fromNow, getWeather, parseWeather, weatherUrl } from './sources/weather.js';
 import { wakeUp } from './lib/wake.js';
 import { cache, db, reports } from './store.js';
@@ -47,8 +48,9 @@ async function sendConditions(res, q, region, period, found) {
   // ~1 km basta para o tempo, e a posição exata não sai para o Open-Meteo
   const near = spot.map((n) => +n.toFixed(2));
   const [c, cached] = await Promise.all([conditions(region, period, spot, found), cache.get(`forecast:tempo:${near}`, config.ttl.forecast, () => getWeather(near, region.timezone))]);
-  const w = orDirect(cached, found?.tempo, parseWeather);
-  const direct = { ...c.direct, ...((!w.data || w.stale) && { tempo: weatherUrl(near, region.timezone) }) };
+  const own = orDirect(cached, found?.tempo, parseWeather), out = !own.data || own.stale;
+  const w = (out && await backupWeather(near)) || own;
+  const direct = { ...c.direct, ...(out && { tempo: weatherUrl(near, region.timezone) }) };
   return json(res, 200, { ...c, direct, now: w.data && fromNow(w.data, c.nowLocal), hazards: c.hazards.map((h) => ({ ...h, poly: undefined })) }); // os contornos já vão em /api/region
 }
 
