@@ -59,7 +59,7 @@ Outros comandos:
 | Comando | O que faz |
 |---|---|
 | `npm run check` | Lint, testes e build, nesta ordem. Rode antes de cada commit |
-| `npm test` | 122 testes (API, viagem, resumo da cidade, resposta das 24 h, valores do mapa, municípios, avisos, localização, risco, zonas, calor, período Agora, grade de chuva, medições e idade da leitura, cotas dos rios, banco de dados, aviso de chuva, ruas dos pontos, CEMADEN, cache, relatos e votos, rotas) |
+| `npm test` | 124 testes (API, viagem, resumo da cidade, resposta das 24 h, valores do mapa, municípios, avisos, localização, risco, zonas, calor, período Agora, grade de chuva, medições e idade da leitura, cotas dos rios, banco de dados, aviso de chuva, ruas dos pontos, CEMADEN, cache, relatos e votos, rotas) |
 | `npm run build` e depois `npm start` | Versão de produção num processo só, em http://localhost:8787 |
 | `npm run bake:state` | Regera os municípios (IBGE) e os pontos oficiais de alagamento (SGB e GeoSampa). Leva alguns minutos |
 | `npm run bake` | Regera a posição aproximada dos pluviômetros do estado (Nominatim, 1 req/s). Rodar depois do anterior |
@@ -205,7 +205,7 @@ chuva-sp/
 - **Serviços públicos gratuitos** (Open-Meteo, Valhalla, Photon, OpenFreeMap) têm limite de uso; a previsão fica em `server/data/cache.json` para reiniciar sem gastar o limite. Para produção seria preciso hospedar os próprios ou contratar.
 - **Limite por dispositivo** usa um ID no `localStorage` + a rede (IP). O voto vale um por rede, então vizinhos no mesmo Wi-Fi contam como um. Barra spam casual, não um ataque, e atrás do proxy do Render o IP vem do cabeçalho dele (`TRUST_PROXY=1`).
 - **Chuva pintada no mapa é só previsão**, interpolada. A medida aparece nos pluviômetros (camada própria) e no painel.
-- **Trânsito só com chave da TomTom**: não há fonte aberta. Sem a chave, com a cota do mês esgotada ou com a TomTom fora do ar, o tempo vale para rua livre e o app escreve isso ao lado do número. Com ela, os pontos do trajeto são enviados à TomTom pelo servidor, sem identificar a pessoa. A navegação passo a passo não usa trânsito, porque os termos do plano não permitem. O plano gratuito é para avaliação: uso aberto ao público pede contrato.
+- **Trânsito só com chave da TomTom**: não há fonte aberta. Sem a chave, com a cota esgotada (o servidor para em 640 consultas por dia) ou com a TomTom fora do ar, o tempo vale para rua livre e o app escreve isso ao lado do número. Com ela, os pontos do trajeto são enviados à TomTom pelo servidor, sem identificar a pessoa. A navegação passo a passo não usa trânsito, porque os termos do plano não permitem. O plano gratuito é para avaliação: uso aberto ao público pede contrato.
 - **Aviso no celular antes de sair** (Casa e Trabalho) ainda não existe.
 
 ## Documentação

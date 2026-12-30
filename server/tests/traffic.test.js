@@ -7,15 +7,16 @@ import { join } from 'node:path';
 process.env.CHUVA_DATA = mkdtempSync(join(tmpdir(), 'chuva-traffic-')); // antes de carregar: nunca o banco de verdade
 process.env.TOMTOM_KEY = 'chave-de-teste';
 const { planTrip } = await import('../trip.js');
+const { withTraffic } = await import('../sources/traffic.js');
 
 const enc1 = (v) => { let n = v < 0 ? ~(v << 1) : v << 1; let s = ''; while (n >= 0x20) { s += String.fromCharCode((0x20 | (n & 0x1f)) + 63); n >>= 5; } return s + String.fromCharCode(n + 63); };
 const encode = (coords) => { let pl = 0, po = 0, s = ''; for (const [lon, lat] of coords) { const a = Math.round(lat * 1e6), o = Math.round(lon * 1e6); s += enc1(a - pl) + enc1(o - po); pl = a; po = o; } return s; };
 const from = [-46.36, -23.95], to = [-46.36, -23.97], ways = [-46.36, -46.37].map((x) => [from, [x, -23.96], to]);
 const trip = (coords, time, length) => ({ summary: { time, length }, legs: [{ shape: encode(coords), maneuvers: [] }] });
 /** Valhalla com duas rotas (10 e 12 min); a TomTom responde o que `traffic` disser. */
-const world = (traffic) => { const asked = []; globalThis.fetch = async (url, opt) => {
+const world = (traffic, status = 429) => { const asked = []; globalThis.fetch = async (url, opt) => {
   const u = String(url);
-  if (u.includes('tomtom')) { const points = JSON.parse(opt.body).supportingPoints; asked.push({ q: new URL(u).searchParams, points }); const s = traffic(points[1].longitude === ways[0][1][0]); return new Response(JSON.stringify({ routes: [{ summary: s }] }), { status: s ? 200 : 429 }); }
+  if (u.includes('tomtom')) { const points = JSON.parse(opt.body).supportingPoints; asked.push({ q: new URL(u).searchParams, points }); const s = traffic(points[1].longitude === ways[0][1][0]); return new Response(JSON.stringify({ routes: [{ summary: s }] }), { status: s ? 200 : status }); }
   if (u.endsWith('/route')) { const b = JSON.parse(opt.body); return new Response(JSON.stringify(b.alternates ? { trip: trip(ways[0], 600, 3), alternates: [{ trip: trip(ways[1], 720, 4) }] } : {}), { status: b.alternates ? 200 : 400 }); }
   return new Response('{}', { status: 503 });
 }; return asked; };
@@ -42,6 +43,13 @@ test('rota que a TomTom não reconhece sai da comparação; a pé e sem pedir, e
   assert.equal(asked.length, 0);
 });
 
+test('viagem que a TomTom recusa sai sem trânsito e não desliga o das outras pessoas', async () => {
+  world(() => null, 400);
+  assert.equal((await go()).traffic, false);
+  world((first) => ({ travelTimeInSeconds: 900, lengthInMeters: first ? 3000 : 4000 }));
+  assert.equal((await go()).traffic, true);
+});
+
 test('cota esgotada: volta ao tempo de rua livre, diz isso e não insiste', async () => {
   const asked = world(() => null);
   const a = await go();
@@ -49,4 +57,14 @@ test('cota esgotada: volta ao tempo de rua livre, diz isso e não insiste', asyn
   const n = asked.length;
   await go({ inMin: 5 });
   assert.equal(asked.length, n);
+});
+
+test('a cota do dia para antes de gastar a do mês', async (t) => {
+  const later = Date.now() + 25 * 3600_000; // outro dia: cota cheia e sem descanso
+  t.mock.method(Date, 'now', () => later);
+  const asked = world(() => ({ travelTimeInSeconds: 900, lengthInMeters: 3000 }));
+  const route = { coords: ways[0], distanceM: 3000, durationS: 600 }, when = { start: '2026-01-01T08:00' };
+  assert.equal((await withTraffic(Array(640).fill(route), when)).length, 640);
+  assert.equal(await withTraffic([route], when), null);
+  assert.equal(asked.length, 640);
 });

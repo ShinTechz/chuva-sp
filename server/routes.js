@@ -19,7 +19,7 @@ const byDevice = createRateLimiter({ max: config.reports.maxPerDevice, windowMs:
 const byIp = createRateLimiter({ max: config.reports.maxPerIp, windowMs: config.reports.windowMs });
 const directByIp = createRateLimiter({ max: 200, windowMs: config.reports.windowMs }); // folgado: operadora de celular põe muita gente no mesmo IP
 const searchesByIp = createRateLimiter({ max: 600, windowMs: config.reports.windowMs });
-const trafficByIp = createRateLimiter({ max: 60, windowMs: config.reports.windowMs }); // a cota gratuita da TomTom é de todos
+const trafficByIp = createRateLimiter({ max: 60, windowMs: 24 * 3600_000 }); // a cota gratuita da TomTom é de todos: uma rede sozinha não gasta a do dia
 const votesByIp = createRateLimiter({ max: config.reports.maxVotesPerIp, windowMs: config.reports.windowMs });
 // o aparelho inventa o próprio id, então o voto conta por rede. Só o resumo com chave vai para o banco, nunca o IP.
 const voterOf = (ip) => createHmac('sha256', db.secret()).update(ip).digest('hex').slice(0, 16);
