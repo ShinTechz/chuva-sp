@@ -207,7 +207,7 @@ export async function planRoute({ from, to, mode, hazards, weigh = () => null, c
   if (alternative) return done('desvio', alternative);
   if (!crossed.length) {
     return primary.hazards.length
-      ? done('ponta-em-risco', null, 'A origem ou o destino fica num lugar que já alagou e tem chuva forte agora ou prevista. O resto do caminho está livre.')
+      ? done('ponta-em-risco', null, 'A origem ou o destino fica num lugar com registro de alagamento e chuva forte agora ou prevista. O resto do caminho está livre.')
       : done('livre', null);
   }
   const long = better.find(safer);

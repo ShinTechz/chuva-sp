@@ -26,7 +26,7 @@ export function Legend({ zones, hazards, layers }) {
       {seen.length > 0 && <ZoneKey only={seen} />}
       {has('alagado') && <span><i className="lg lg--flood" />Alagado, por relato</span>}
       {has('risco') && <span><i className="lg lg--risk" />Já alagou e tem chuva forte</span>}
-      {has('normal') && <span><i className="lg lg--known" />Rua ou área que já alagou, sem chuva forte</span>}
+      {has('normal') && <span><i className="lg lg--known" />Já alagou ou é área de risco, sem chuva forte</span>}
     </div>
   );
 }

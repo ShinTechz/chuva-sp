@@ -50,8 +50,8 @@ export default function HomePanel({ city, conditions, measurements, summary, pla
 
       <PeriodChips {...chips} title="Previsão do mapa: para quando?" />
       <Collapse
-        title="Ruas que já alagaram"
-        summary={state === 'loading' ? 'Carregando…' : !cond || (!cond.forecast && !flooded) ? 'Previsão indisponível agora' : flooded || risky ? `${flooded ? `${flooded} alagada${flooded > 1 ? 's' : ''} agora, ` : ''}${risky} com chuva forte medida ou prevista` : 'Nenhuma com chuva forte medida ou prevista'}
+        title="Onde já alagou ou há risco"
+        summary={state === 'loading' ? 'Carregando…' : !cond || (!cond.forecast && !flooded) ? 'Previsão indisponível agora' : flooded || risky ? `${flooded ? `${flooded} alagada${flooded > 1 ? 's' : ''} agora, ` : ''}${risky} com chuva forte medida ou prevista` : 'Nenhum com chuva forte medida ou prevista'}
         icon={<Icon name={flooded ? 'flood' : risky ? 'risk' : 'check'} size={26} />}
         tone={flooded ? 'flood' : risky ? 'risk' : null}>
         {state === 'loading' ? <div className="skel skel--row" aria-busy="true" /> : !cond ? (

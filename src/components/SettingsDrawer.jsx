@@ -116,7 +116,7 @@ export default function SettingsDrawer({ open, onClose, theme, onTheme, prefs, o
             <li><strong>Previsão</strong>: chuva por hora, temperatura, vento e maré, calculados pelos modelos do Open-Meteo. A temperatura de agora também vem do modelo, não de um termômetro. A previsão costuma errar o lugar e a força das pancadas de verão.</li>
             <li><strong>Chuva forte</strong>: 10 mm ou mais em uma hora, na classificação da Organização Meteorológica Mundial.</li>
             <li><strong>Zona de calor</strong>: sensação térmica por temperatura e umidade, nas faixas do serviço de meteorologia dos EUA (27°, 32° e 41°).</li>
-            <li><strong>Já alagou</strong>: lugar com registro do Serviço Geológico do Brasil, do Instituto Geológico, da Prefeitura de São Paulo ou de notícia, sempre com o link. O app não calcula se uma rua vai alagar.</li>
+            <li><strong>Registro de alagamento</strong>: lugar que já alagou (ocorrência ou notícia) ou que um órgão oficial mapeou como área de risco; cada ponto diz qual dos dois é. Vem do Serviço Geológico do Brasil, do Instituto Geológico, da Prefeitura de São Paulo ou de notícia, sempre com o link. O app não calcula se uma rua vai alagar.</li>
           </ul>
           <p className="fine">Nem toda cidade tem registro oficial aberto de alagamento, e não há posição de ônibus aberta. O tempo de carro diz quando conta o trânsito, que vem da TomTom. Horários de ônibus e metrô são os programados. Em emergência, ligue 199.</p>
         </section>

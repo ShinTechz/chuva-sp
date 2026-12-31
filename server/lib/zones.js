@@ -112,7 +112,7 @@ export function reasonOf(routes, hazardsById, wet) {
   const min = (a, b) => Math.round(a.durationS / 60) - Math.round(b.durationS / 60);
   const more = min(best, fast) > 0 ? `, +${min(best, fast)} min` : ', no mesmo tempo';
   if (count(best, hazardsById, 'alagado') < count(fast, hazardsById, 'alagado')) return `A mais rápida passa por rua com relato de alagamento: escolhi a que desvia${more}.`;
-  if (count(best, hazardsById, 'risco') < count(fast, hazardsById, 'risco')) return `Chuva forte em lugar que já alagou na rota mais rápida: escolhi a que desvia${more}.`;
+  if (count(best, hazardsById, 'risco') < count(fast, hazardsById, 'risco')) return `Chuva forte em lugar com registro de alagamento na rota mais rápida: escolhi a que desvia${more}.`;
   if (wet === null) return 'Previsão de chuva indisponível: escolhi pelo tempo.';
   if (!wet) return best.places < fast.places || (best !== fast && !min(best, fast)) ? 'Sem chance alta de chuva: entre as mais rápidas, escolhi a com menos registros de alagamento.' : 'Sem chance alta de chuva: escolhi pelo tempo.';
   const cause = x?.fake ? 'Chuva de mentira no caminho' : x?.maxMm >= RULE.wetMm ? `Chuva de até ${x.maxMm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mm/h no caminho, medida ou prevista` : `Chance de chuva de ${x?.maxProb}%`;
@@ -135,7 +135,7 @@ export function explain(best, other, hazardsById, mode) {
     const names = (status) => [...new Set(gone.filter((h) => h.status === status).map((h) => h.name))];
     const flooded = names('alagado'), risky = names('risco');
     if (flooded.length) why.push({ tone: 'ok', text: `Evita alagamento relatado: ${list(flooded)}.` });
-    if (risky.length) why.push({ tone: 'ok', text: `Evita ${risky.length === 1 ? 'um lugar que já alagou e tem' : `${risky.length} lugares que já alagaram e têm`} chuva forte: ${list(risky)}.` });
+    if (risky.length) why.push({ tone: 'ok', text: `Evita ${risky.length === 1 ? 'um lugar' : `${risky.length} lugares`} com registro de alagamento e chuva forte: ${list(risky)}.` });
     const dH = (other.exposure?.heavyS || 0) - (best.exposure?.heavyS || 0);
     const dR = (other.exposure?.rainS || 0) - (best.exposure?.rainS || 0);
     if (dH >= 120) why.push({ tone: 'ok', text: `${mins(dH)} min a menos sob chuva forte, pela previsão.` });

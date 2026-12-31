@@ -30,7 +30,7 @@ export function RouteFacts({ r, hazards }) {
   const names = (l) => [...new Map(l.map((h) => [bareName(h.name), h.name])).values()]; // "Av." e "Avenida" são a mesma rua
   const short = (l) => { const n = names(l); return n.length > 3 ? `${n.slice(0, 3).join(', ')} e mais ${n.length - 3}` : and(n); };
   const rows = [
-    active.length > 0 && [flooded ? 'is-flood' : 'is-risk', flooded ? 'flood' : 'risk', `${flooded ? 'Passa por rua alagada' : active.length === 1 ? '1 lugar que já alagou, com chuva forte' : `${active.length} lugares que já alagaram, com chuva forte`}: ${short(active)}`],
+    active.length > 0 && [flooded ? 'is-flood' : 'is-risk', flooded ? 'flood' : 'risk', `${flooded ? 'Passa por rua alagada' : active.length === 1 ? '1 lugar com registro de alagamento e chuva forte' : `${active.length} lugares com registro de alagamento e chuva forte`}: ${short(active)}`],
     quiet.length > 0 && ['', 'pin', `${quiet.length === 1 ? '1 lugar com registro' : `${quiet.length} lugares com registro`} de alagamento, sem chuva forte para esta saída: ${short(quiet)}`],
     !active.length && !quiet.length && !r.gaps.length && ['is-ok', 'check', 'Nenhum lugar com registro de alagamento no caminho'],
     r.gaps.length > 0 && ['', 'info', `Sem dados de alagamento em ${and(r.gaps.map((g) => `${g.city} (${km(g.distanceM)})`))}`],

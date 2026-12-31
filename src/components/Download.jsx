@@ -4,7 +4,7 @@ import { api } from '../lib/api.js';
 
 const DOES = [
   ['locate', 'Leva você até lá', 'Rota passo a passo, com voz, de carro, de ônibus e metrô ou a pé.'],
-  ['rain', 'Olha a chuva antes', 'Compara caminhos pela previsão e pelas ruas que já alagaram.'],
+  ['rain', 'Olha a chuva antes', 'Compara caminhos pela previsão e pelos lugares que alagam ou têm risco.'],
   ['clock', 'Acorda na hora certa', 'Se a chuva deixar a rota mais longa, o despertador toca antes.'],
 ];
 const STEPS = [

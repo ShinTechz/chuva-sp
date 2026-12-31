@@ -60,7 +60,7 @@ test('saída com menos chuva: forte pesa antes, empate fica com a mais cedo', ()
 test('motivos da rota: o que evita e o que custa', () => {
   const by = new Map([['a', { id: 'a', name: 'Rua A', status: 'risco' }]]);
   const why = explain(route({ durationS: 2100 }), route({ hazards: ['a'] }), by, 'auto').map((w) => w.text);
-  assert.match(why[0], /Evita um lugar que já alagou e tem chuva forte: Rua A/);
+  assert.match(why[0], /Evita um lugar com registro de alagamento e chuva forte: Rua A/);
   assert.match(why[1], /leva 5 min a mais/);
 });
 

@@ -24,10 +24,11 @@ Antes de confiar na regra, rodei o código do app sobre os 248 alagamentos que a
 | Pergunta | Modelo anterior | Modelo em uso (ICON) |
 |---|---|---|
 | Dias com alagamento em que o alerta de chuva ligou | 31 de 32 | 30 de 32 |
+| Alagamentos com o alerta já ligado na hora em que começaram | 127 de 138 (92%) | 101 de 138 (73%) |
 | Dias sem alagamento em que ele ligou à toa | 53 de 59 (90%) | 24 de 59 (41%) |
 | Viagens que pegariam alagamento e a rota recomendada evitou | 20 de 218 (9%) | 17 de 218 (8%) |
 
-A troca de modelo derrubou os alarmes falsos de 90% para 41% dos dias. O ponto fraco também ficou claro: a rota ainda desvia pouco, porque só 21% dos lugares que alagaram ficavam perto de um registro antigo. Método, limites e números completos em [Teste com o passado](docs/TESTE-COM-O-PASSADO.md).
+A troca de modelo derrubou os alarmes falsos de 90% para 41% dos dias, e o preço foi pegar menos alagamentos na hora exata: de 92% para 73%. Valeu a troca porque um alerta que liga quase todo dia não diz nada; a chance de chuva do ICON também errou menos contra os pluviômetros (Brier 0,122 contra 0,220). O alerta é de chuva: o app não prevê qual rua vai alagar. O ponto fraco também ficou claro: a rota ainda desvia pouco, porque só 21% dos lugares que alagaram ficavam perto de um registro antigo. Método, limites e números completos em [Teste com o passado](docs/TESTE-COM-O-PASSADO.md).
 
 **Feito com** React, MapLibre, Node.js sem framework, SQLite e Capacitor (Android), sobre mais de dez fontes públicas de dados.
 
@@ -41,7 +42,7 @@ A troca de modelo derrubou os alarmes falsos de 90% para 41% dos dias. O ponto f
 - **Resposta das próximas 24 h**: o que atrapalha (calor ou chuva), e até quando (`src/lib/outlook.js`). Usa o ponto da malha mais perto da pessoa, ou o centro da cidade; em cima, o que o pluviômetro mais perto mediu.
 - **Régua de chuva por hora** no destino da rota: para Agora (próximas 3 h) ou o resto do dia, com Hoje e Amanhã em abas separadas; só aparece quando há chuva prevista, com a maré embaixo de cada hora nas cidades do litoral.
 - **Até 3 rotas para comparar**: escolha por cartão, linha ou balão no mapa; cada uma mostra tempo, chuva, lugares com registro de alagamento (em alerta ou não) e cidades sem dados. Liga e desliga em Configurações.
-- **"Para onde?" e o porquê da rota**: compara a mais rápida, até duas alternativas e um desvio dos pontos de risco, pesando tempo, chuva e alagamento. Primeiro foge de rua com relato de alagamento e de lugar que já alagou com chuva forte. Com 2 mm/h ou mais, ou chance de 60%, cada registro evitado vale até 5 min de desvio (máximo 12). Sem isso, vale o tempo. O motivo aparece em uma frase. Mostra os minutos sob chuva saindo agora ou em até 3 horas. O desvio só é oferecido se o acréscimo for razoável (até +50% ou +12 min).
+- **"Para onde?" e o porquê da rota**: compara a mais rápida, até duas alternativas e um desvio dos pontos de risco, pesando tempo, chuva e alagamento. Primeiro foge de rua com relato de alagamento e de lugar com registro de alagamento e chuva forte. Com 2 mm/h ou mais, ou chance de 60%, cada registro evitado vale até 5 min de desvio (máximo 12). Sem isso, vale o tempo. O motivo aparece em uma frase. Mostra os minutos sob chuva saindo agora ou em até 3 horas. O desvio só é oferecido se o acréscimo for razoável (até +50% ou +12 min).
 - **Seguir agora ou agendar**: com a rota escolhida, a mesma barra inicia o percurso guiado ou marca o despertador que adianta se a chuva alongar o caminho. A viagem marcada aparece na tela inicial.
 - **Rodovias que alagam**: trechos com alagamento em dois dias ou mais desde 2020, pelos registros da ARTESP (`npm run bake:artesp`).
 - **Relatos com voto**: "Ainda está" renova o prazo; "Já passou" tira do mapa com 2 votos de vantagem ou se vier de quem criou.
@@ -207,7 +208,7 @@ chuva-sp/
 
 ## Limitações conhecidas
 
-- **Pontos de alagamento são históricos**, sem fonte aberta em tempo real. São 1.244 pontos oficiais em 92 municípios (801 na capital), 867 deles com contorno, mais os 10 de Santos e 699 trechos de rodovia da ARTESP; nos demais municípios só há previsão, pluviômetro, aviso e relato.
+- **Pontos de alagamento são históricos**, sem fonte aberta em tempo real. São 1.244 registros oficiais em 92 municípios (801 na capital): 867 são áreas que o SGB ou a prefeitura mapeou como de risco, com contorno, e 377 são ocorrências atendidas, agrupadas por lugar. Somam-se 467 áreas de inundação do Instituto Geológico em 41 cidades, 11 pontos de Santos e 699 trechos de rodovia da ARTESP; nos demais municípios só há previsão, pluviômetro, aviso e relato.
 - **Rota longa** considera também os pontos das cidades no meio do caminho, com a previsão da malha do estado (um ponto a cada ~30 km, mais grossa que a da cidade).
 - **"Alagado agora"** vem só de relatos de usuários. Pluviômetro a até 3 km com chuva forte (10 mm em 1 h) põe o ponto em alerta, mas não marca a rua como alagada.
 - **O app não calcula se uma rua vai alagar.** Alerta = lugar com registro de alagamento e chuva forte (10 mm em 1 h, classificação da OMM) medida ou prevista.
